@@ -40,7 +40,7 @@ jobs:
 
       - name: Wrap with Capacitor & lock portrait orientation
         run: |
-          npm install --no-save --no-audit --no-fund @capacitor/core @capacitor/cli @capacitor/android
+          npm install --no-save --no-audit --no-fund @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8
           cat << 'EOF' > capacitor.config.json
           {
             "appId": "com.spinmaster.shuttle",
@@ -97,6 +97,17 @@ jobs:
         with:
           node-version: 22
 
+      - name: Enable Developer Mode (allow symlinks for winCodeSign)
+        shell: pwsh
+        run: |
+          Set-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock" -Name "AllowDevelopmentWithoutDevLicense" -Value 1
+
+      - name: Cache electron-builder binaries
+        uses: actions/cache@v4
+        with:
+          path: C:\Users\runneradmin\AppData\Local\electron-builder\Cache
+          key: ${{ runner.os }}-electron-builder-v1
+
       - name: Install dependencies & build web bundle
         run: |
           npm install --no-audit --no-fund
@@ -104,6 +115,8 @@ jobs:
 
       - name: Package portable Windows EXE with Electron
         shell: bash
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: |
           mkdir -p desktop-build/electron
           cp -r dist desktop-build/dist
@@ -142,7 +155,7 @@ jobs:
           EOF
           cd desktop-build
           npm install --save-dev --no-audit --no-fund electron electron-builder
-          npx electron-builder --win portable
+          npx electron-builder --win portable --publish never
 
       - name: Upload Windows EXE artifact
         uses: actions/upload-artifact@v4
