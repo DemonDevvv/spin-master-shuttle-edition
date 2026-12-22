@@ -1,0 +1,347 @@
+import { CSSProperties, useEffect, useState } from 'react';
+import {
+  Coins,
+  Diamond,
+  Flame,
+  Heart,
+  Pause,
+  Play,
+  Shield,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  Wrench,
+  Zap,
+} from 'lucide-react';
+import { MODIFIER_DEFS, resolveSynergy, SKILL_DEFS, SKILL_ORDER } from '../game/config';
+import { HudSnapshot, SkillId } from '../game/types';
+
+interface GameHUDProps {
+  hud: HudSnapshot;
+  onSkill: (id: SkillId) => void;
+  onOpenUpgrades: () => void;
+  onToggleMute: () => void;
+  onTogglePause: () => void;
+  onCycleSpeed: () => void;
+}
+
+function SkillIcon({ id, className, style }: { id: SkillId; className?: string; style?: CSSProperties }) {
+  if (id === 'pulse') return <Zap className={className} style={style} />;
+  if (id === 'overdrive') return <Flame className={className} style={style} />;
+  if (id === 'storm') return <Sparkles className={className} style={style} />;
+  return <Shield className={className} style={style} />;
+}
+
+export function GameHUD({
+  hud,
+  onSkill,
+  onOpenUpgrades,
+  onToggleMute,
+  onTogglePause,
+  onCycleSpeed,
+}: GameHUDProps) {
+  const [bouncingSkill, setBouncingSkill] = useState<SkillId | null>(null);
+  const [bounceSeq, setBounceSeq] = useState(0);
+
+  const handleSkillPress = (id: SkillId) => {
+    const sk = hud.skills[id];
+    if (sk.cooldownLeft <= 0.01) {
+      setBouncingSkill(id);
+      setBounceSeq((n) => n + 1);
+    }
+    onSkill(id);
+  };
+
+  useEffect(() => {
+    if (!bouncingSkill) return;
+    const t = window.setTimeout(() => setBouncingSkill(null), 190);
+    return () => window.clearTimeout(t);
+  }, [bouncingSkill, bounceSeq]);
+
+  const modDef = MODIFIER_DEFS[hud.modifier];
+  const progressPct = Math.round(Math.max(0, Math.min(1, hud.progress)) * 100);
+
+  return (
+    <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
+      {/* TOP BAR */}
+      <header className="pointer-events-auto safe-top px-2.5 pt-2 pb-1.5 bg-gradient-to-b from-[#040a18]/95 via-[#061126]/88 to-transparent">
+        <div className="flex items-center justify-between gap-2">
+          {/* Left: STAGE + Multiplier */}
+          <div className="flex items-baseline gap-2 min-w-0">
+            <span className="text-sm font-extrabold tracking-wide text-sky-300 whitespace-nowrap tabular-nums">
+              STAGE {hud.stage}
+            </span>
+            {hud.multiplier > 1 && (
+              <span className="text-xs font-bold text-amber-300 whitespace-nowrap tabular-nums">
+                ×{hud.multiplier.toFixed(hud.multiplier % 1 === 0 ? 0 : 1)}
+              </span>
+            )}
+            {hud.modifier !== 'none' && (
+              <span
+                className="text-[11px] font-semibold truncate"
+                style={{ color: modDef.color }}
+                title={modDef.desc}
+              >
+                · {modDef.short}
+              </span>
+            )}
+          </div>
+
+          {/* Right: Speed, Mute, Pause */}
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={onCycleSpeed}
+              aria-label="Cambiar velocidad"
+              className="h-8 px-2 rounded-md border border-sky-400/35 bg-[#0b1f40]/90 text-[11px] font-bold text-sky-200 hover:border-sky-300 active:scale-95 transition-transform tabular-nums cursor-pointer"
+            >
+              {hud.speed}x
+            </button>
+            <button
+              type="button"
+              onClick={onToggleMute}
+              aria-label={hud.muted ? 'Activar sonido' : 'Silenciar'}
+              className="h-8 w-8 rounded-md border border-sky-400/30 bg-[#0b1f40]/90 flex items-center justify-center text-sky-200 hover:border-sky-300 active:scale-95 transition-transform cursor-pointer"
+            >
+              {hud.muted ? <VolumeX className="w-4 h-4 text-slate-400" /> : <Volume2 className="w-4 h-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={onTogglePause}
+              aria-label={hud.phase === 'paused' ? 'Reanudar' : 'Pausar'}
+              className="h-8 w-8 rounded-md border border-sky-400/30 bg-[#0b1f40]/90 flex items-center justify-center text-sky-200 hover:border-sky-300 active:scale-95 transition-transform cursor-pointer"
+            >
+              {hud.phase === 'paused' ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Phase progress bar */}
+        <div className="mt-1.5 h-2 w-full rounded-full bg-[#0c1d38] border border-sky-500/25 overflow-hidden">
+          <div
+            className="h-full transition-all duration-150 ease-out"
+            style={{
+              width: `${progressPct}%`,
+              background: hud.boss
+                ? 'linear-gradient(90deg, #f43f5e, #fb923c)'
+                : 'linear-gradient(90deg, #0ea5e9, #67e8f9)',
+            }}
+          />
+        </div>
+
+        {/* Sub-row: Hearts/Lives + Shield + Coins + Crystals */}
+        <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <div className="flex items-center gap-0.5" aria-label={`Vidas: ${hud.hp} de ${hud.maxHp}`}>
+              {Array.from({ length: Math.min(8, hud.maxHp) }).map((_, i) => (
+                <Heart
+                  key={i}
+                  className={`w-3.5 h-3.5 ${
+                    i < hud.hp ? 'fill-rose-500 text-rose-400' : 'fill-slate-800 text-slate-600'
+                  }`}
+                />
+              ))}
+              {hud.maxHp > 8 && (
+                <span className="ml-1 font-bold text-rose-300 tabular-nums">
+                  {hud.hp}/{hud.maxHp}
+                </span>
+              )}
+            </div>
+            {hud.shieldHp > 0 && (
+              <span className="flex items-center gap-0.5 text-emerald-300 font-bold tabular-nums">
+                <Shield className="w-3.5 h-3.5" />
+                {hud.shieldHp}
+              </span>
+            )}
+            {hud.hp < hud.maxHp && (
+              <span className="text-[10.5px] font-bold text-emerald-300/90 tabular-nums">
+                +♥ {Math.ceil(Math.max(0, hud.regenInterval - hud.regenTimer))}s
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0 tabular-nums">
+            <span className="flex items-center gap-1 font-bold text-amber-300">
+              <Coins className="w-3.5 h-3.5" />
+              {hud.coins}
+            </span>
+            <span className="flex items-center gap-1 font-bold text-violet-300">
+              <Diamond className="w-3.5 h-3.5" />
+              {hud.crystals}
+            </span>
+          </div>
+        </div>
+
+        {/* Boss health bar (visible only on boss encounters) */}
+        {hud.boss && (
+          <div className="mt-1.5 px-2 py-1 rounded-md border border-rose-500/45 bg-[#1c0814]/90">
+            <div className="flex items-center justify-between text-[11px] font-bold">
+              <span className="text-rose-300 truncate">{hud.boss.name}</span>
+              <span className="text-rose-100 tabular-nums">
+                {hud.boss.hp} / {hud.boss.maxHp}
+              </span>
+            </div>
+            <div className="mt-1 h-2 w-full rounded-full bg-rose-950 overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-rose-500 via-orange-400 to-amber-300 transition-all duration-100"
+                style={{ width: `${Math.max(0, Math.min(100, (hud.boss.hp / hud.boss.maxHp) * 100))}%` }}
+              />
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* CENTER TRANSIENT BANNER (Stage / Boss / Synergy) */}
+      {hud.banner && (
+        <div
+          key={hud.banner.id}
+          className="pointer-events-none absolute left-3 right-3 top-[128px] flex justify-center animate-banner-pop z-20"
+        >
+          <div
+            className="px-4 py-1.5 rounded-lg border text-center"
+            style={{
+              backgroundColor: 'rgba(6, 15, 34, 0.92)',
+              borderColor:
+                hud.banner.tone === 'rose'
+                  ? 'rgba(251, 113, 133, 0.7)'
+                  : hud.banner.tone === 'amber'
+                  ? 'rgba(251, 191, 36, 0.7)'
+                  : hud.banner.tone === 'emerald'
+                  ? 'rgba(52, 211, 153, 0.7)'
+                  : 'rgba(56, 189, 248, 0.7)',
+            }}
+          >
+            <div
+              className="text-xs font-extrabold tracking-wide"
+              style={{
+                color:
+                  hud.banner.tone === 'rose'
+                    ? '#fda4af'
+                    : hud.banner.tone === 'amber'
+                    ? '#fde68a'
+                    : hud.banner.tone === 'emerald'
+                    ? '#6ee7b7'
+                    : '#7dd3fc',
+              }}
+            >
+              {hud.banner.title}
+            </div>
+            <div className="text-[11px] text-slate-200/90">{hud.banner.subtitle}</div>
+          </div>
+        </div>
+      )}
+
+      {/* BOTTOM FIXED DOCK: 4 Fixed-Size Skill Buttons + MEJORAS */}
+      <footer className="pointer-events-auto safe-bottom px-2 pt-1.5 pb-2 bg-gradient-to-t from-[#040915]/98 via-[#061229]/92 to-transparent">
+        {/* Quiet single-line synergy combo timer hint without resizing dock */}
+        <div className="h-4 mb-1 flex items-center justify-center">
+          {hud.synergyWindowLeft > 0 && hud.lastSkillId ? (
+            <span className="text-[10px] font-bold tracking-wide text-amber-300 tabular-nums">
+              Encadena otra habilidad en {hud.synergyWindowLeft.toFixed(1)}s para activar sinergia
+            </span>
+          ) : (
+            <span className="text-[10px] font-medium text-sky-300/60 tabular-nums">
+              {hud.killsInStage}/{hud.killsTarget} · Racha {hud.streak} · {hud.stats.dps} DPS
+            </span>
+          )}
+        </div>
+
+        {/* STRICT FIXED-SIZE ROW: 4 skills + MEJORAS */}
+        <div className="grid grid-cols-5 gap-1.5 items-stretch">
+          {SKILL_ORDER.map((id) => {
+            const def = SKILL_DEFS[id];
+            const st = hud.skills[id];
+            const onCd = st.cooldownLeft > 0.01;
+            const isActive = st.activeLeft > 0.01;
+            const ratio = onCd ? Math.min(1, st.cooldownLeft / Math.max(0.01, st.cooldownTotal)) : 0;
+            const cdText = st.cooldownLeft >= 1 ? String(Math.ceil(st.cooldownLeft)) : st.cooldownLeft.toFixed(1);
+            const synergyReady =
+              !onCd &&
+              hud.lastSkillId !== null &&
+              hud.lastSkillId !== id &&
+              hud.synergyWindowLeft > 0 &&
+              resolveSynergy(hud.lastSkillId, id) !== null;
+            const isBouncing = bouncingSkill === id;
+
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => handleSkillPress(id)}
+                aria-label={`${def.name} (${onCd ? `enfriamiento ${cdText}s` : 'lista'})`}
+                className={`skill-btn-fixed rounded-xl border-2 cursor-pointer ${isBouncing ? 'skill-btn-bounce' : ''}`}
+                style={{
+                  backgroundColor: isActive ? def.bgActive : 'rgba(9, 24, 50, 0.94)',
+                  borderColor: synergyReady ? '#fde047' : onCd ? 'rgba(71, 85, 105, 0.65)' : def.border,
+                }}
+              >
+                {/* Button foreground content — NEVER shifts size or position */}
+                <SkillIcon
+                  id={id}
+                  className="w-5 h-5 shrink-0"
+                  style={{ color: onCd ? '#64748b' : def.accent }}
+                />
+                <span
+                  className="text-[10.5px] font-extrabold leading-none tracking-tight whitespace-nowrap"
+                  style={{ color: onCd ? '#94a3b8' : '#f1f5f9' }}
+                >
+                  {def.name}
+                </span>
+                <span
+                  className="text-[9.5px] font-bold leading-none tabular-nums"
+                  style={{ color: synergyReady ? '#fde047' : onCd ? '#64748b' : def.accent }}
+                >
+                  {def.cooldown}s
+                </span>
+
+                {/* Internal cooldown sweep overlay (strictly clipped inside button) */}
+                {onCd && (
+                  <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[10px]">
+                    <div
+                      className="absolute inset-0 bg-[#020617]/78 origin-bottom"
+                      style={{ transform: `scaleY(${ratio})` }}
+                    />
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <span className="text-base font-black text-white tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                        {cdText}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Tiny active indicator bar inside top edge — zero layout change */}
+                {isActive && (
+                  <div className="pointer-events-none absolute top-0 left-0 right-0 h-1 overflow-hidden">
+                    <div
+                      className="h-full origin-left"
+                      style={{
+                        backgroundColor: def.accent,
+                        transform: `scaleX(${Math.min(1, st.activeLeft / Math.max(0.01, st.activeTotal))})`,
+                      }}
+                    />
+                  </div>
+                )}
+              </button>
+            );
+          })}
+
+          {/* 5th fixed button: MEJORAS */}
+          <button
+            type="button"
+            onClick={onOpenUpgrades}
+            aria-label="Abrir mejoras"
+            className="skill-btn-fixed rounded-xl border-2 border-sky-400/80 bg-[#0c264d]/95 hover:bg-[#113364] cursor-pointer"
+          >
+            <Wrench className="w-5 h-5 text-sky-300 shrink-0" />
+            <span className="text-[10px] font-extrabold leading-none tracking-tight text-white whitespace-nowrap">
+              MEJORAS
+            </span>
+            <span className="text-[9.5px] font-bold leading-none text-amber-300 tabular-nums">
+              {hud.coins}
+            </span>
+          </button>
+        </div>
+      </footer>
+    </div>
+  );
+}

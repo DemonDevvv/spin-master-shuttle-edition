@@ -1,0 +1,6 @@
+{
+  "name": "Spin Master: Shuttle Edition",
+  "description": "Juego arcade vertical offline con núcleo giratorio, hasta 3 anillos de cuchillas combinables, sinergias de habilidades, jefes y progresión persistente.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
