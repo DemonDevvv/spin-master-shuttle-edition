@@ -59,17 +59,21 @@ export function GameHUD({
   }, [bouncingSkill, bounceSeq]);
 
   const modDef = MODIFIER_DEFS[hud.modifier];
+  const isInfinite = hud.mode === 'infinite';
   const progressPct = Math.round(Math.max(0, Math.min(1, hud.progress)) * 100);
+  const mins = Math.floor(hud.stats.elapsedTime / 60);
+  const secs = Math.floor(hud.stats.elapsedTime % 60);
+  const clockText = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 
   return (
     <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
       {/* TOP BAR */}
       <header className="pointer-events-auto safe-top px-2.5 pt-2 pb-1.5 bg-gradient-to-b from-[#040a18]/95 via-[#061126]/88 to-transparent">
         <div className="flex items-center justify-between gap-2">
-          {/* Left: STAGE + Multiplier */}
+          {/* Left: STAGE or INFINITO + Multiplier */}
           <div className="flex items-baseline gap-2 min-w-0">
             <span className="text-sm font-extrabold tracking-wide text-sky-300 whitespace-nowrap tabular-nums">
-              STAGE {hud.stage}
+              {isInfinite ? `INFINITO · ${clockText}` : `STAGE ${hud.stage}`}
             </span>
             {hud.multiplier > 1 && (
               <span className="text-xs font-bold text-amber-300 whitespace-nowrap tabular-nums">
@@ -116,18 +120,20 @@ export function GameHUD({
           </div>
         </div>
 
-        {/* Phase progress bar */}
-        <div className="mt-1.5 h-2 w-full rounded-full bg-[#0c1d38] border border-sky-500/25 overflow-hidden">
-          <div
-            className="h-full transition-all duration-150 ease-out"
-            style={{
-              width: `${progressPct}%`,
-              background: hud.boss
-                ? 'linear-gradient(90deg, #f43f5e, #fb923c)'
-                : 'linear-gradient(90deg, #0ea5e9, #67e8f9)',
-            }}
-          />
-        </div>
+        {/* Phase progress bar (hidden in Infinite mode unless a boss is active) */}
+        {!isInfinite && (
+          <div className="mt-1.5 h-2 w-full rounded-full bg-[#0c1d38] border border-sky-500/25 overflow-hidden">
+            <div
+              className="h-full transition-all duration-150 ease-out"
+              style={{
+                width: `${progressPct}%`,
+                background: hud.boss
+                  ? 'linear-gradient(90deg, #f43f5e, #fb923c)'
+                  : 'linear-gradient(90deg, #0ea5e9, #67e8f9)',
+              }}
+            />
+          </div>
+        )}
 
         {/* Sub-row: Hearts/Lives + Shield + Coins + Crystals */}
         <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
@@ -241,7 +247,7 @@ export function GameHUD({
             </span>
           ) : (
             <span className="text-[10px] font-medium text-sky-300/60 tabular-nums">
-              {hud.killsInStage}/{hud.killsTarget} · Racha {hud.streak} · {hud.stats.dps} DPS
+              {isInfinite ? `${hud.stats.kills} bajas` : `${hud.killsInStage}/${hud.killsTarget}`} · Racha {hud.streak} · {hud.stats.dps} DPS
             </span>
           )}
         </div>

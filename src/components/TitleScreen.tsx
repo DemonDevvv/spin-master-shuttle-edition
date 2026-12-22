@@ -13,7 +13,8 @@ interface TitleScreenProps {
 
 export function TitleScreen({ hud, onSelectMode, onStart, onStartFresh, onOpenTab, onToggleMute }: TitleScreenProps) {
   const modes: GameMode[] = ['campaign', 'infinite', 'bossrush'];
-  const resumeStage = Math.max(1, hud.lastStage?.[hud.mode] ?? 1);
+  const isInfinite = hud.mode === 'infinite';
+  const resumeStage = isInfinite ? 1 : Math.max(1, hud.lastStage?.[hud.mode] ?? 1);
 
   return (
     <div className="absolute inset-0 flex flex-col justify-between safe-top safe-bottom px-5 py-4 pointer-events-none">
@@ -21,7 +22,9 @@ export function TitleScreen({ hud, onSelectMode, onStart, onStartFresh, onOpenTa
       <div className="flex items-center justify-between pointer-events-auto">
         <div className="flex items-center gap-2 text-xs text-sky-200/85 tabular-nums">
           <Trophy className="w-3.5 h-3.5 text-amber-300" />
-          <span>Récord: Stage {hud.bestStage[hud.mode]}</span>
+          <span>
+            {isInfinite ? `Récord: ${hud.bestScore.infinite} pts` : `Récord: Stage ${hud.bestStage[hud.mode]}`}
+          </span>
           <span aria-hidden="true" className="text-sky-500/60">·</span>
           <span className="text-amber-300 font-bold">{hud.coins} oro</span>
         </div>

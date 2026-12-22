@@ -56,7 +56,9 @@ export function EndModal({
             {titleMap[hud.phase]}
           </h2>
           <p className="mt-1 text-xs text-sky-200/80 tabular-nums">
-            Puntuación: {hud.stats.score} · Récord Stage {hud.bestStage[hud.mode]}
+            {hud.mode === 'infinite'
+              ? `Puntuación: ${hud.stats.score} · Récord ${hud.bestScore.infinite} pts`
+              : `Puntuación: ${hud.stats.score} · Récord Stage ${hud.bestStage[hud.mode]}`}
           </p>
         </div>
 

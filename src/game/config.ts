@@ -488,7 +488,7 @@ export function getRunUpgradeCost(kind: keyof SaveData['settings'] | string, lev
 
 export const MODE_LABELS: Record<GameMode, { name: string; desc: string }> = {
   campaign: { name: 'Campaña', desc: '15 fases con jefes cada 3 fases' },
-  infinite: { name: 'Infinito', desc: 'Supervivencia sin límite y escalado justo' },
+  infinite: { name: 'Infinito', desc: 'Supervivencia continua sin fases ni límite' },
   bossrush: { name: 'Boss Rush', desc: 'Jefes continuos · -55% monedas, +cristales' },
 };
 

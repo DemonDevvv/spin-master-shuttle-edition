@@ -119,6 +119,9 @@ export class SpinMasterEngine {
   private nextEnemyId = 1;
   private spawnTimer = 0.6;
   private bossSpawnedInStage = false;
+  private infiniteModTimer = 0;
+  private nextInfiniteBossKills = 40;
+  private nextInfiniteCrystalKills = 30;
   private tornadoTimer = 0;
   private stormSpawnAccum = 0;
 
@@ -485,7 +488,7 @@ export class SpinMasterEngine {
     audio.unlock();
     audio.playUiTap();
     this.mode = mode;
-    const startStage = forceStage !== undefined ? Math.max(1, Math.floor(forceStage)) : Math.max(1, this.save.lastStage[mode] || 1);
+    const startStage = mode === 'infinite' ? 1 : forceStage !== undefined ? Math.max(1, Math.floor(forceStage)) : Math.max(1, this.save.lastStage[mode] || 1);
     this.stage = startStage;
     this.playerX = CORE_X;
     this.playerY = CORE_Y;
@@ -1089,6 +1092,19 @@ export class SpinMasterEngine {
     this.pools.projectiles.forEach((p) => (p.active = false));
     this.pools.phantoms.forEach((p) => (p.active = false));
 
+    if (this.mode === 'infinite') {
+      this.stage = 1;
+      this.killsTarget = 0;
+      this.spawnTimer = 0.5;
+      this.modifierSpawnAccum = 0;
+      this.modifier = 'none';
+      this.infiniteModTimer = 45;
+      this.nextInfiniteBossKills = 40;
+      this.nextInfiniteCrystalKills = 30;
+      this.showBanner('MODO INFINITO', 'Sobrevive sin límite de fases', 'cyan');
+      return;
+    }
+
     const isBossStage = this.mode === 'bossrush' || stageNum % 3 === 0;
     this.killsTarget = this.mode === 'bossrush' ? 1 : Math.round((14 + stageNum * 3) * 1.15);
     this.save.lastStage[this.mode] = stageNum;
@@ -1121,6 +1137,10 @@ export class SpinMasterEngine {
   }
 
   private getStageHpScale(): number {
+    if (this.mode === 'infinite') {
+      const mins = this.stats.elapsedTime / 60;
+      return 1 + mins * 0.65 + this.stats.kills * 0.012;
+    }
     return 1 + (this.stage - 1) * 0.24 + Math.pow(Math.max(0, this.stage - 1), 1.32) * 0.055;
   }
 
@@ -1156,10 +1176,11 @@ export class SpinMasterEngine {
 
     let type: EnemyType = forcedType ?? 'basic';
     if (!forcedType) {
+      const tier = this.mode === 'infinite' ? 1 + Math.floor(this.stats.kills / 18) : this.stage;
       const r = Math.random();
-      if (this.stage >= 4 && r > 0.86) type = 'ghost';
-      else if (this.stage >= 3 && r > 0.72) type = 'splitter';
-      else if (this.stage >= 2 && r > 0.57) type = 'explosive';
+      if (tier >= 4 && r > 0.86) type = 'ghost';
+      else if (tier >= 3 && r > 0.72) type = 'splitter';
+      else if (tier >= 2 && r > 0.57) type = 'explosive';
       else if (r > 0.42) type = 'sprinter';
       else if (r > 0.26) type = 'armored';
       else type = 'basic';
@@ -1459,15 +1480,17 @@ export class SpinMasterEngine {
     this.updateCoins(dt);
     this.updateParticlesAndTexts(dt);
 
-    // Check stage completion
-    const hasBoss = this.enemies.some((e) => e.type === 'boss');
-    const isBossStage = this.mode === 'bossrush' || this.stage % 3 === 0;
-    if (isBossStage) {
-      if (this.bossSpawnedInStage && !hasBoss && this.enemies.length === 0) {
+    // Check stage completion (never in Infinite mode)
+    if (this.mode !== 'infinite') {
+      const hasBoss = this.enemies.some((e) => e.type === 'boss');
+      const isBossStage = this.mode === 'bossrush' || this.stage % 3 === 0;
+      if (isBossStage) {
+        if (this.bossSpawnedInStage && !hasBoss && this.enemies.length === 0) {
+          this.onStageCleared();
+        }
+      } else if (this.killsInStage >= this.killsTarget && this.enemies.length === 0) {
         this.onStageCleared();
       }
-    } else if (this.killsInStage >= this.killsTarget && this.enemies.length === 0) {
-      this.onStageCleared();
     }
   }
 
@@ -1494,6 +1517,45 @@ export class SpinMasterEngine {
   }
 
   private updateSpawning(dt: number): void {
+    if (this.mode === 'infinite') {
+      // Rotate arena modifier smoothly every 45s in endless play
+      this.infiniteModTimer -= dt;
+      if (this.infiniteModTimer <= 0) {
+        this.infiniteModTimer = 45;
+        const pool = MODIFIER_ROTATION.filter((m) => m !== 'none');
+        const next = pool[Math.floor(Math.random() * pool.length)];
+        this.modifier = next;
+        this.showBanner(`MODIFICADOR: ${MODIFIER_DEFS[next].name}`, MODIFIER_DEFS[next].desc, 'amber');
+      }
+
+      // Grant bonus crystal every 30 kills and drop a wandering boss every 40 kills
+      if (this.stats.kills >= this.nextInfiniteCrystalKills) {
+        this.nextInfiniteCrystalKills += 30;
+        this.save.crystals += 1;
+        this.stats.crystalsEarned += 1;
+        this.pools.spawnText(this.playerX, this.playerY - 48, '+1 ♦', '#a78bfa', true, 15);
+      }
+
+      const hasBoss = this.enemies.some((e) => e.type === 'boss');
+      if (!hasBoss && this.stats.kills >= this.nextInfiniteBossKills) {
+        this.nextInfiniteBossKills += 40;
+        this.spawnEnemy('boss');
+        this.showBanner('¡JEFE ERRANTE!', 'Amenaza mayor en la arena infinita', 'rose');
+      }
+
+      this.spawnTimer -= dt;
+      if (this.spawnTimer <= 0 && this.enemies.length < 18) {
+        const mins = this.stats.elapsedTime / 60;
+        const frenzyMult = this.modifier === 'frenzy' ? 0.72 : 1;
+        this.spawnTimer = Math.max(0.32, (1.08 - mins * 0.14) * frenzyMult);
+        this.spawnEnemy();
+        if (this.stats.kills >= 20 && Math.random() < Math.min(0.45, 0.18 + mins * 0.06) && this.enemies.length < 16) {
+          this.spawnEnemy();
+        }
+      }
+      return;
+    }
+
     const isBossStage = this.mode === 'bossrush' || this.stage % 3 === 0;
 
     if (this.mode === 'bossrush') {
@@ -1944,7 +2006,11 @@ export class SpinMasterEngine {
   }
 
   private finalizeRunStats(): void {
-    if (this.stage > this.save.bestStage[this.mode]) {
+    if (this.mode === 'infinite') {
+      if (this.stats.kills > this.save.bestStage.infinite) {
+        this.save.bestStage.infinite = this.stats.kills;
+      }
+    } else if (this.stage > this.save.bestStage[this.mode]) {
       this.save.bestStage[this.mode] = this.stage;
     }
     if (this.stats.score > this.save.bestScore[this.mode]) {
@@ -3251,8 +3317,13 @@ export class SpinMasterEngine {
 
   private emitHud(): void {
     const boss = this.enemies.find((e) => e.type === 'boss');
-    const isBossStage = this.mode === 'bossrush' || this.stage % 3 === 0;
-    const progress = isBossStage
+    const isInfinite = this.mode === 'infinite';
+    const isBossStage = this.mode === 'bossrush' || (!isInfinite && this.stage % 3 === 0);
+    const progress = isInfinite
+      ? boss
+        ? 1 - Math.max(0, boss.hp / boss.maxHp)
+        : 0
+      : isBossStage
       ? boss
         ? 1 - Math.max(0, boss.hp / boss.maxHp)
         : this.killsInStage / Math.max(1, this.killsTarget)
