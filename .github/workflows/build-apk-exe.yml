@@ -231,6 +231,11 @@ jobs:
               names = zf.namelist()
               if "index.html" not in names:
                   raise RuntimeError(f"index.html missing at ZIP root! Entries: {names[:10]}")
+              bad_entry = zf.testzip()
+              if bad_entry:
+                  raise RuntimeError(f"Corrupt OTA ZIP entry: {bad_entry}")
+              if any(name.startswith(("/", "../")) or "/../" in name for name in names):
+                  raise RuntimeError("Unsafe absolute or parent-traversal path in OTA ZIP")
               print(f"Created {zip_name} with {len(names)} files. Sample: {names[:8]}")
 
           if zip_path != alias_path:
@@ -239,6 +244,10 @@ jobs:
 
           with open(zip_path, "rb") as f:
               data = f.read()
+          with open(alias_path, "rb") as f:
+              alias_data = f.read()
+          if data != alias_data:
+              raise RuntimeError("Stable dist.zip alias does not match the numbered OTA ZIP")
           sha256 = hashlib.sha256(data).hexdigest()
           print(f"ZIP size: {len(data)} bytes | sha256: {sha256}")
 
