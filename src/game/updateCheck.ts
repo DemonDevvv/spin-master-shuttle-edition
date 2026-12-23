@@ -1,5 +1,5 @@
-export const LOCAL_VERSION_CODE = 8;
-export const LOCAL_VERSION_NAME = '5.1.0';
+export const LOCAL_VERSION_CODE = 9;
+export const LOCAL_VERSION_NAME = '6.0.0';
 
 const REPO_OWNER = 'DemonDevvv';
 const REPO_NAME = 'spin-master-shuttle-edition';
@@ -11,6 +11,9 @@ export const LOCAL_RUN_NUMBER = Number.isFinite(rawRunNum) && rawRunNum > 0 ? Ma
 
 // Public raw manifest served directly from the auto-published `ota` branch (no login required).
 export const OTA_MANIFEST_URL = `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/ota/ota.json`;
+// Stable alias is published alongside every numbered OTA archive. It lets older
+// installations recover if a numbered archive was pruned or its URL was malformed.
+export const OTA_FALLBACK_ZIP_URL = `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/ota/dist.zip`;
 
 // Secondary fallback metadata from `main/version.json`.
 export const VERSION_CHECK_URL = `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/main/version.json`;
@@ -73,6 +76,21 @@ function isSafeHttpUrl(url: unknown): url is string {
   return typeof url === 'string' && (url.startsWith('https://') || url.startsWith('http://'));
 }
 
+/** Accept only the repository's published OTA ZIPs; discard punctuation accidentally
+ * appended by older error/manifest formatting before handing a URL to Capacitor. */
+function normalizeOtaZipUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const cleaned = value.trim().replace(/[.)\\]]+$/, '');
+  try {
+    const url = new URL(cleaned);
+    if (url.protocol !== 'https:' || url.hostname !== 'raw.githubusercontent.com') return undefined;
+    if (url.search || url.hash || !/^\\/DemonDevvv\\/spin-master-shuttle-edition\\/ota\\/(?:dist(?:-b\\d+)?\\.zip)$/.test(url.pathname)) return undefined;
+    return url.toString();
+  } catch {
+    return undefined;
+  }
+}
+
 function getUpdaterPlugin(): CapacitorUpdaterPlugin | null {
   if (typeof window === 'undefined') return null;
   const cap = (window as WindowWithCapacitor).Capacitor;
@@ -122,7 +140,7 @@ export function formatUpdateError(err: unknown): string {
 /** Downloads and applies the OTA zip directly inside the Android APK and reloads the app. */
 export async function applyOtaUpdate(info: RemoteVersionInfo): Promise<void> {
   const plugin = getUpdaterPlugin();
-  if (!plugin?.download || !plugin?.set || !info.otaZipUrl) {
+  if (!plugin?.download || !plugin?.set) {
     throw new Error('OTA no disponible en este dispositivo.');
   }
   const checksum = normalizeSha256(info.otaChecksum);
@@ -130,15 +148,21 @@ export async function applyOtaUpdate(info: RemoteVersionInfo): Promise<void> {
     throw new Error('Manifiesto OTA sin checksum SHA-256 válido.');
   }
   const versionTag = info.runNumber ? `${info.versionName}-b${info.runNumber}` : `${info.versionName}-c${info.versionCode}`;
-  let bundle: { id: string; version?: string };
-  try {
-    bundle = await plugin.download({
-      url: info.otaZipUrl,
-      version: versionTag,
-      checksum,
-    });
-  } catch (err) {
-    throw new Error(`Descarga: ${formatUpdateError(err)}`);
+  const primaryUrl = normalizeOtaZipUrl(info.otaZipUrl);
+  const urls = [...new Set([primaryUrl, OTA_FALLBACK_ZIP_URL].filter((url): url is string => Boolean(url)))];
+  if (urls.length === 0) throw new Error('El manifiesto no contiene una URL OTA válida.');
+  let bundle: { id: string; version?: string } | undefined;
+  let lastError: unknown;
+  for (const url of urls) {
+    try {
+      bundle = await plugin.download({ url, version: versionTag, checksum });
+      if (bundle?.id) break;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  if (!bundle?.id) {
+    throw new Error(`Descarga: ${formatUpdateError(lastError ?? 'No se pudo descargar el paquete OTA')}`);
   }
   if (!bundle?.id) {
     throw new Error('Descarga incompleta (sin id de paquete).');
@@ -157,7 +181,8 @@ async function fetchOtaManifest(signal: AbortSignal): Promise<OtaManifest | null
   });
   if (!res.ok) return null;
   const data = (await res.json()) as OtaManifest;
-  if (!data || !isSafeHttpUrl(data.zipUrl)) return null;
+  if (!data || !normalizeOtaZipUrl(data.zipUrl)) return null;
+  data.zipUrl = normalizeOtaZipUrl(data.zipUrl);
   return data;
 }
 
