@@ -14,6 +14,7 @@ Arcade vertical de acción y supervivencia construido con React, TypeScript, Vit
 - Progresión diaria, logros, rueda de premios y guardado local.
 - Minijuego secreto inspirado en Friday Night Funkin'.
 - Controles táctiles y teclado, con calidad gráfica configurable.
+- El motor Canvas se detiene al enviar la app al segundo plano y reinicia el reloj al volver, reduciendo trabajo innecesario y evitando saltos de simulación.
 - Aplicación Android (APK), versión portable para Windows y actualización OTA.
 
 ## Controles
