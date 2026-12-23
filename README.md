@@ -55,7 +55,7 @@ npm run lint
 
 La versión pública se declara en `version.json`. El cliente compara `versionCode` remoto con `LOCAL_VERSION_CODE` en `src/game/updateCheck.ts`.
 
-- **v6.1.0 / versionCode 10**: actualización incremental de prueba OTA sobre la v6.0.
+- **v6.1.0 / versionCode 10**: actualización incremental de prueba OTA sobre la v6.0. La compilación de prueba incorpora también el identificador local 10 para que no vuelva a ofrecerse a sí misma.
 - Cada ejecución del workflow `Build APK & EXE` genera el APK, el EXE portable y un ZIP web OTA.
 - El workflow publica `ota.json`, el archivo numerado `dist-bN.zip` y el alias estable `dist.zip` en la rama `ota`.
 - El manifiesto contiene SHA-256; el cliente lo valida con CapacitorUpdater antes de instalar.
