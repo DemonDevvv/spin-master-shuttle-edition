@@ -96,18 +96,41 @@ export function notifyOtaAppReady(): void {
   }
 }
 
-/** Downloads and applies the OTA dist.zip directly inside the Android APK and reloads the app. */
+/** Extracts a short readable error string from Capacitor/JS errors. */
+export function formatUpdateError(err: unknown): string {
+  if (err && typeof err === 'object' && 'message' in err && typeof err.message === 'string' && err.message.trim()) {
+    return err.message.trim().slice(0, 120);
+  }
+  if (typeof err === 'string' && err.trim()) {
+    return err.trim().slice(0, 120);
+  }
+  return 'Error desconocido';
+}
+
+/** Downloads and applies the OTA zip directly inside the Android APK and reloads the app. */
 export async function applyOtaUpdate(info: RemoteVersionInfo): Promise<void> {
   const plugin = getUpdaterPlugin();
   if (!plugin?.download || !plugin?.set || !info.otaZipUrl) {
     throw new Error('OTA no disponible en este dispositivo.');
   }
   const versionTag = info.runNumber ? `${info.versionName}-b${info.runNumber}` : `${info.versionName}-c${info.versionCode}`;
-  const bundle = await plugin.download({
-    url: info.otaZipUrl,
-    version: versionTag,
-  });
-  await plugin.set({ id: bundle.id });
+  let bundle: { id: string; version?: string };
+  try {
+    bundle = await plugin.download({
+      url: info.otaZipUrl,
+      version: versionTag,
+    });
+  } catch (err) {
+    throw new Error(`Descarga: ${formatUpdateError(err)}`);
+  }
+  if (!bundle?.id) {
+    throw new Error('Descarga incompleta (sin id de paquete).');
+  }
+  try {
+    await plugin.set({ id: bundle.id });
+  } catch (err) {
+    throw new Error(`Instalación: ${formatUpdateError(err)}`);
+  }
 }
 
 async function fetchOtaManifest(signal: AbortSignal): Promise<OtaManifest | null> {

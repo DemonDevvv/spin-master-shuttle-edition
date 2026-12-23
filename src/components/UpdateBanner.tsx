@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Download, Loader2, RefreshCw, Sparkles } from 'lucide-react';
-import { applyOtaUpdate, isOtaSupported, RemoteVersionInfo } from '../game/updateCheck';
+import { applyOtaUpdate, formatUpdateError, isOtaSupported, RemoteVersionInfo } from '../game/updateCheck';
 
 interface UpdateBannerProps {
   info: RemoteVersionInfo;
@@ -22,9 +22,9 @@ export const UpdateBanner: React.FC<UpdateBannerProps> = ({ info, onDismiss }) =
     try {
       await applyOtaUpdate(info);
       // CapacitorUpdater.set() reloads the WebView automatically with the new bundle.
-    } catch {
+    } catch (err) {
       setStatus('error');
-      setErrorMsg('No se pudo descargar. Reintenta con buena conexión.');
+      setErrorMsg(`No se pudo actualizar (${formatUpdateError(err)}).`);
     }
   };
 
@@ -67,24 +67,37 @@ export const UpdateBanner: React.FC<UpdateBannerProps> = ({ info, onDismiss }) =
               Más tarde
             </button>
             {canApplyOta ? (
-              <button
-                type="button"
-                onClick={handleOtaInstall}
-                disabled={status === 'updating'}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-amber-300/50 bg-amber-400 px-3 py-1.5 text-[11px] font-bold text-slate-950 transition active:scale-95 hover:bg-amber-300 disabled:opacity-80"
-              >
-                {status === 'updating' ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Actualizando…
-                  </>
-                ) : (
-                  <>
-                    <RefreshCw className="h-3.5 w-3.5" />
-                    {status === 'error' ? 'Reintentar' : 'Actualizar'}
-                  </>
+              <>
+                {status === 'error' && (
+                  <a
+                    href={info.downloadUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-600/80 bg-slate-800/90 px-2.5 py-1.5 text-[11px] font-semibold text-slate-100 transition active:scale-95 hover:bg-slate-700"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    APK
+                  </a>
                 )}
-              </button>
+                <button
+                  type="button"
+                  onClick={handleOtaInstall}
+                  disabled={status === 'updating'}
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-amber-300/50 bg-amber-400 px-3 py-1.5 text-[11px] font-bold text-slate-950 transition active:scale-95 hover:bg-amber-300 disabled:opacity-80"
+                >
+                  {status === 'updating' ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Actualizando…
+                    </>
+                  ) : (
+                    <>
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      {status === 'error' ? 'Reintentar' : 'Actualizar'}
+                    </>
+                  )}
+                </button>
+              </>
             ) : (
               <a
                 href={info.downloadUrl}

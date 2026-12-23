@@ -198,26 +198,66 @@ jobs:
           npm install --no-audit --no-fund
           npm run build
 
-      - name: Package dist.zip & ota.json
-        run: |
-          mkdir -p ota-out
-          (cd dist && zip -r ../ota-out/dist.zip .)
-          node -e '
-            const fs = require("fs");
-            const v = JSON.parse(fs.readFileSync("version.json", "utf8"));
-            const manifest = {
-              versionCode: v.versionCode || 2,
-              versionName: v.versionName || "2.0.0",
-              runNumber: Number(process.env.RUN_NUM || 0),
-              title: "Actualización disponible",
-              notes: process.env.COMMIT_MSG || v.notes || "",
-              zipUrl: "https://raw.githubusercontent.com/DemonDevvv/spin-master-shuttle-edition/ota/dist.zip"
-            };
-            fs.writeFileSync("ota-out/ota.json", JSON.stringify(manifest, null, 2));
-          '
+      - name: Package clean OTA zip & ota.json
         env:
           RUN_NUM: ${{ github.run_number }}
           COMMIT_MSG: ${{ github.event.head_commit.message }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - << 'PY'
+          import hashlib, json, os, zipfile
+
+          os.makedirs("ota-out", exist_ok=True)
+          run_num = int(os.environ.get("RUN_NUM") or "0")
+          repo = os.environ["REPO"]
+          commit_msg = (os.environ.get("COMMIT_MSG") or "").strip()
+
+          zip_name = f"dist-b{run_num}.zip" if run_num > 0 else "dist.zip"
+          zip_path = os.path.join("ota-out", zip_name)
+          alias_path = os.path.join("ota-out", "dist.zip")
+
+          # Build Android-safe ZIP: pure relative paths, no "./" prefix, no dir entries, ZIP_DEFLATED.
+          dist_root = "dist"
+          with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+              for dirpath, _, filenames in os.walk(dist_root):
+                  for fname in sorted(filenames):
+                      full_path = os.path.join(dirpath, fname)
+                      arcname = os.path.relpath(full_path, dist_root).replace(os.sep, "/")
+                      if arcname.startswith("./"):
+                          arcname = arcname[2:]
+                      zf.write(full_path, arcname)
+
+          with zipfile.ZipFile(zip_path, "r") as zf:
+              names = zf.namelist()
+              if "index.html" not in names:
+                  raise RuntimeError(f"index.html missing at ZIP root! Entries: {names[:10]}")
+              print(f"Created {zip_name} with {len(names)} files. Sample: {names[:8]}")
+
+          if zip_path != alias_path:
+              with open(zip_path, "rb") as src, open(alias_path, "wb") as dst:
+                  dst.write(src.read())
+
+          with open(zip_path, "rb") as f:
+              data = f.read()
+          sha256 = hashlib.sha256(data).hexdigest()
+          print(f"ZIP size: {len(data)} bytes | sha256: {sha256}")
+
+          with open("version.json", "r", encoding="utf-8") as f:
+              v = json.load(f)
+
+          manifest = {
+              "versionCode": v.get("versionCode", 3),
+              "versionName": v.get("versionName", "3.0.0"),
+              "runNumber": run_num,
+              "title": v.get("title") or "Actualización disponible",
+              "notes": commit_msg or v.get("notes") or "",
+              "zipUrl": f"https://raw.githubusercontent.com/{repo}/ota/{zip_name}",
+              "checksum": sha256,
+          }
+          with open(os.path.join("ota-out", "ota.json"), "w", encoding="utf-8") as f:
+              json.dump(manifest, f, indent=2, ensure_ascii=False)
+          print(json.dumps(manifest, indent=2, ensure_ascii=False))
+          PY
 
       - name: Publish to ota branch
         run: |
@@ -226,7 +266,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B ota
-          git add dist.zip ota.json
+          git add .
           git commit -m "OTA build #${{ github.run_number }}"
           git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
           git push --force origin ota
+
