@@ -113,7 +113,7 @@ export function TitleScreen({
             fontSize="12"
             letterSpacing="3.8"
           >
-            ENHANCES &amp; SPINS V3.1
+            SYNERGY OVERDRIVE V3.2
           </text>
         </svg>
       </div>

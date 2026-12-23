@@ -20,12 +20,12 @@ import {
 import {
   ACHIEVEMENT_DEFS,
   ALCHEMY_ESSENCE_GAIN,
-  ALCHEMY_GOLD_TO_ESSENCE_COST,
   BESTIARY_ENTRIES,
   BLADE_DEFS,
   BLADE_ORDER,
   ENHANCE_DEFS,
   ENHANCE_ORDER,
+  getAlchemyCost,
   getAscensionMultiplier,
   getBladeUpgradeCost,
   getCoreUpgradeCost,
@@ -39,6 +39,8 @@ import {
   RELIC_ORDER,
   RING_EXTRA_BLADE_COST,
   RING_SYNERGY_DEFS,
+  RING_SYNERGY_ORDER,
+  RING_SYNERGY_PAIRS,
   RING_UNLOCK_COST,
   SKIN_DEFS,
 } from '../game/config';
@@ -67,6 +69,8 @@ interface UpgradeDrawerProps {
   onUpgradeCore: () => void;
   onUnlockBlade: (type: BladeType) => void;
   onUpgradeBlade: (type: BladeType) => void;
+  onUpgradeBladeMulti: (type: BladeType, count: number) => void;
+  onApplyRingSynergy: (id: RingSynergyId) => void;
   onUnlockRing: (ringIdx: 1 | 2) => void;
   onAddBlade: (ringIdx: 0 | 1 | 2) => void;
   onSetRingBlade: (ringIdx: 0 | 1 | 2, type: BladeType) => void;
@@ -101,15 +105,6 @@ const RUN_UPGRADES: { id: keyof RunUpgrades; label: string; stat: string; max?: 
   { id: 'greed', label: 'Botín Express', stat: '+18% monedas' },
 ];
 
-const RING_SYNERGY_ORDER: RingSynergyId[] = [
-  'thermal_shock',
-  'superconductor',
-  'solar_storm',
-  'quantum_rift',
-  'solar_eclipse',
-  'chaos_convergence',
-];
-
 export function UpgradeDrawer({
   open,
   tab,
@@ -120,6 +115,8 @@ export function UpgradeDrawer({
   onUpgradeCore,
   onUnlockBlade,
   onUpgradeBlade,
+  onUpgradeBladeMulti,
+  onApplyRingSynergy,
   onUnlockRing,
   onAddBlade,
   onSetRingBlade,
@@ -201,7 +198,10 @@ export function UpgradeDrawer({
   const inspectedUpgradeCost = getBladeUpgradeCost(selectedBladeInfo, inspectedLvl);
   const canUnlockInspected = !inspectedUnlocked && hud.coins >= inspectedDef.unlockCost;
   const canUpgradeInspected = inspectedUnlocked && hud.coins >= inspectedUpgradeCost;
-  const canAlchemy = hud.coins >= ALCHEMY_GOLD_TO_ESSENCE_COST;
+  const hasAlchemistOrb = hud.equippedRelics.includes('alchemist_orb');
+  const alchemyCost = getAlchemyCost(hasAlchemistOrb);
+  const canAlchemy = hud.coins >= alchemyCost;
+  const activeSynCount = hud.activeRingSynergies.length;
 
   return (
     <div className="absolute inset-0 z-40 flex flex-col justify-end bg-[#020612]/78 animate-fade-in-fast">
@@ -209,7 +209,7 @@ export function UpgradeDrawer({
         {/* Clean compact header */}
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-sky-500/20">
           <div className="min-w-0">
-            <h2 className="text-sm font-black text-white">Taller v3.1 · Enhances &amp; Spins</h2>
+            <h2 className="text-sm font-black text-white">Taller v3.2 · Synergy &amp; Armory</h2>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-[11px] tabular-nums">
               <span className="flex items-center gap-1 font-bold text-amber-300">
                 <Coins className="w-3.5 h-3.5" />
@@ -405,7 +405,7 @@ export function UpgradeDrawer({
                     }`}
                   >
                     <Coins className="w-3 h-3" />
-                    {ALCHEMY_GOLD_TO_ESSENCE_COST} → +{ALCHEMY_ESSENCE_GAIN} E
+                    {alchemyCost} → +{ALCHEMY_ESSENCE_GAIN} E
                   </button>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -510,19 +510,29 @@ export function UpgradeDrawer({
             </>
           )}
 
-          {/* TAB 2: ANILLOS (12 spins desbloqueables + ficha detallada + 6 sinergias) */}
+          {/* TAB 2: ANILLOS (12 spins desbloqueables + ficha detallada + 8 sinergias interactivas) */}
           {tab === 'rings' && (
             <div className="space-y-2.5">
-              {/* Ring Synergies */}
+              {/* Interactive Ring Synergies */}
               <div className="rounded-xl border border-amber-400/25 bg-[#091b38] p-2.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="text-[11px] font-bold text-amber-200">
-                    Sinergias ({hud.activeRingSynergies.length}/6 activas)
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-bold text-amber-200 truncate">
+                      Sinergias ({activeSynCount}/{RING_SYNERGY_ORDER.length} activas)
+                      {activeSynCount >= 2 ? (
+                        <span className="ml-1.5 text-[9.5px] text-emerald-300">· +25% daño +10% Sh.</span>
+                      ) : activeSynCount === 1 ? (
+                        <span className="ml-1.5 text-[9.5px] text-cyan-300">· +10% daño</span>
+                      ) : null}
+                    </div>
+                    <div className="text-[9px] text-slate-300/75">
+                      Toca una sinergia para equiparla en Anillo 1 + 2
+                    </div>
                   </div>
                   <button
                     type="button"
                     onClick={onRandomizeChaosBuild}
-                    className="h-7 px-2 rounded-lg border border-fuchsia-400/50 bg-fuchsia-500/20 text-fuchsia-200 text-[10px] font-extrabold flex items-center gap-1 hover:bg-fuchsia-500/30 cursor-pointer whitespace-nowrap"
+                    className="h-7 px-2 rounded-lg border border-fuchsia-400/50 bg-fuchsia-500/20 text-fuchsia-200 text-[10px] font-extrabold flex items-center gap-1 hover:bg-fuchsia-500/30 cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Shuffle className="w-3 h-3" />
                     Build Caos
@@ -531,20 +541,57 @@ export function UpgradeDrawer({
                 <div className="grid grid-cols-2 gap-1.5">
                   {RING_SYNERGY_ORDER.map((sid) => {
                     const def = RING_SYNERGY_DEFS[sid];
+                    const [bladeA, bladeB] = RING_SYNERGY_PAIRS[sid];
+                    const hasA = unlockedBladeSet.has(bladeA);
+                    const hasB = unlockedBladeSet.has(bladeB);
+                    const ring2Open = hud.rings[1].enabled;
                     const active = hud.activeRingSynergies.includes(sid);
+                    const canApply = !active && hasA && hasB && ring2Open;
+                    const missingBlade = !hasA ? bladeA : !hasB ? bladeB : null;
+                    const statusText = active
+                      ? 'Activa'
+                      : !hasA || !hasB
+                      ? `Bloq. ${BLADE_DEFS[missingBlade!].unlockCost}g`
+                      : !ring2Open
+                      ? 'Anillo 2'
+                      : 'Aplicar';
                     return (
-                      <div
+                      <button
                         key={sid}
-                        className={`rounded-lg border px-2 py-1.5 ${
-                          active ? 'border-amber-300/60 bg-amber-400/12' : 'border-slate-700/50 bg-[#061124] opacity-75'
+                        type="button"
+                        onClick={() => {
+                          if (missingBlade) setSelectedBladeInfo(missingBlade);
+                          onApplyRingSynergy(sid);
+                        }}
+                        className={`rounded-lg border px-2 py-1.5 text-left transition-colors cursor-pointer ${
+                          active
+                            ? 'border-amber-300/75 bg-amber-400/15'
+                            : canApply
+                            ? 'border-sky-400/40 bg-[#081a36] hover:border-sky-300 active:scale-[0.98]'
+                            : 'border-slate-700/50 bg-[#061124] opacity-75 hover:border-slate-500'
                         }`}
                       >
-                        <div className="text-[10.5px] font-extrabold truncate" style={{ color: active ? def.color : '#cbd5e1' }}>
-                          {def.name}
+                        <div className="flex items-center justify-between gap-1">
+                          <div className="text-[10.5px] font-extrabold truncate" style={{ color: active ? def.color : hasA && hasB ? '#f1f5f9' : '#94a3b8' }}>
+                            {def.name}
+                          </div>
+                          <span
+                            className={`text-[8.5px] font-black shrink-0 tabular-nums ${
+                              active
+                                ? 'text-emerald-300'
+                                : canApply
+                                ? 'text-sky-300'
+                                : !ring2Open
+                                ? 'text-amber-300'
+                                : 'text-slate-400'
+                            }`}
+                          >
+                            {statusText}
+                          </span>
                         </div>
                         <div className="text-[9px] font-bold text-slate-300/80">{def.pairLabel}</div>
                         <div className="mt-0.5 text-[8.5px] text-slate-300/75 leading-tight">{def.desc}</div>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -585,17 +632,32 @@ export function UpgradeDrawer({
                       {inspectedDef.unlockCost}
                     </button>
                   ) : (
-                    <button
-                      type="button"
-                      disabled={!canUpgradeInspected}
-                      onClick={() => onUpgradeBlade(selectedBladeInfo)}
-                      className={`h-9 px-2.5 rounded-lg text-[10.5px] font-black shrink-0 flex items-center gap-1 tabular-nums cursor-pointer ${
-                        canUpgradeInspected ? 'bg-sky-400 text-slate-950' : 'bg-slate-800 text-slate-500 cursor-not-allowed'
-                      }`}
-                    >
-                      <Coins className="w-3 h-3" />
-                      {inspectedUpgradeCost}
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        disabled={!canUpgradeInspected}
+                        onClick={() => onUpgradeBlade(selectedBladeInfo)}
+                        className={`h-9 px-2.5 rounded-lg text-[10.5px] font-black flex items-center gap-1 tabular-nums cursor-pointer ${
+                          canUpgradeInspected ? 'bg-sky-400 text-slate-950' : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                        }`}
+                      >
+                        <Coins className="w-3 h-3" />
+                        {inspectedUpgradeCost}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!canUpgradeInspected}
+                        onClick={() => onUpgradeBladeMulti(selectedBladeInfo, 5)}
+                        title="Mejorar hasta 5 niveles seguidos"
+                        className={`h-9 px-2 rounded-lg text-[10px] font-black tabular-nums cursor-pointer ${
+                          canUpgradeInspected
+                            ? 'bg-emerald-400 text-slate-950'
+                            : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                        }`}
+                      >
+                        +5
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>
@@ -1128,6 +1190,9 @@ export function UpgradeDrawer({
                       { label: 'Ascensiones', value: hud.ascensions },
                       { label: 'Mejor racha', value: hud.lifetime.bestStreak },
                       { label: 'Sinergias', value: hud.lifetime.totalSynergies },
+                      { label: 'Alquimia', value: hud.lifetime.totalAlchemyUses },
+                      { label: 'Spins', value: `${unlockedBladeSet.size}/${BLADE_ORDER.length}` },
+                      { label: 'Shuttle', value: hud.lifetime.totalShuttleBursts },
                     ].map((s) => (
                       <div key={s.label} className="rounded-xl border border-sky-400/20 bg-[#091b38] p-2 text-center">
                         <div className="text-sm font-black text-white tabular-nums">{s.value}</div>

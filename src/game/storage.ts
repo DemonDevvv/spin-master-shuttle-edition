@@ -200,6 +200,7 @@ export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined)
     totalSynergies: num(parsed.totalSynergies, 0),
     totalShuttleBursts: num(parsed.totalShuttleBursts, 0),
     totalUpgradesPurchased: num(parsed.totalUpgradesPurchased, 0),
+    totalAlchemyUses: num(parsed.totalAlchemyUses, 0),
     daily,
     settings: {
       muted: Boolean(parsed.settings?.muted ?? defaults.settings.muted),

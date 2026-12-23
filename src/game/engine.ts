@@ -2,7 +2,6 @@ import { audio } from './audio';
 import {
   ACHIEVEMENT_DEFS,
   ALCHEMY_ESSENCE_GAIN,
-  ALCHEMY_GOLD_TO_ESSENCE_COST,
   ARENA_H,
   ARENA_W,
   BASE_HEART_REGEN_SEC,
@@ -21,6 +20,7 @@ import {
   detectRingSynergies,
   DIFFICULTY_DEFS,
   ENHANCE_DEFS,
+  getAlchemyCost,
   getAscensionEssenceReward,
   getAscensionMultiplier,
   getBladeUpgradeCost,
@@ -39,6 +39,9 @@ import {
   resolveSynergy,
   RING_BASE_RADIUS,
   RING_EXTRA_BLADE_COST,
+  RING_SYNERGY_DEFS,
+  RING_SYNERGY_ORDER,
+  RING_SYNERGY_PAIRS,
   RING_UNLOCK_COST,
   SHUTTLE_BURST_DURATION,
   SKILL_DEFS,
@@ -73,6 +76,7 @@ import {
   PickupType,
   RelicId,
   RingConfig,
+  RingSynergyId,
   RunStats,
   RunUpgrades,
   SaveData,
@@ -685,15 +689,51 @@ export class SpinMasterEngine {
 
   convertGoldToEssence(): boolean {
     audio.unlock();
-    if (this.save.coins < ALCHEMY_GOLD_TO_ESSENCE_COST) {
+    const cost = getAlchemyCost(this.hasRelic('alchemist_orb'));
+    if (this.save.coins < cost) {
       audio.playError();
       return false;
     }
-    this.save.coins -= ALCHEMY_GOLD_TO_ESSENCE_COST;
+    this.save.coins -= cost;
     this.save.chaosEssence = (this.save.chaosEssence || 0) + ALCHEMY_ESSENCE_GAIN;
+    this.save.totalAlchemyUses = (this.save.totalAlchemyUses || 0) + 1;
     this.stats.essenceEarned += ALCHEMY_ESSENCE_GAIN;
+    this.checkAchievements();
     audio.playEnhance();
-    this.showBanner('Alquimia completa', `-${ALCHEMY_GOLD_TO_ESSENCE_COST} oro · +${ALCHEMY_ESSENCE_GAIN} Esencia`, 'violet');
+    this.showBanner('Alquimia completa', `-${cost} oro · +${ALCHEMY_ESSENCE_GAIN} Esencia`, 'violet');
+    this.persist();
+    this.emitHud();
+    return true;
+  }
+
+  applyRingSynergy(id: RingSynergyId): boolean {
+    audio.unlock();
+    const def = RING_SYNERGY_DEFS[id];
+    const [a, b] = RING_SYNERGY_PAIRS[id];
+    const ownedSet = new Set<BladeType>(this.save.unlockedBlades);
+    if (!ownedSet.has(a) || !ownedSet.has(b)) {
+      const missing: string[] = [];
+      if (!ownedSet.has(a)) missing.push(BLADE_DEFS[a].name);
+      if (!ownedSet.has(b)) missing.push(BLADE_DEFS[b].name);
+      audio.playError();
+      this.showBanner(`Falta spin: ${missing.join(' + ')}`, 'Desbloquéalo en la lista de cuchillas', 'amber');
+      return false;
+    }
+    if (!this.save.rings[1].enabled) {
+      audio.playError();
+      this.showBanner('Desbloquea el Anillo 2', 'Las sinergias requieren al menos 2 anillos activos', 'amber');
+      return false;
+    }
+    this.save.rings[0].bladeType = a;
+    this.save.rings[0].direction = 'cw';
+    this.save.rings[1].bladeType = b;
+    this.save.rings[1].direction = 'ccw';
+    this.save.rotationMode = 'counter';
+    this.checkAchievements();
+    audio.playEnhance();
+    const activeCount = detectRingSynergies(this.save.rings).length;
+    const bonusTxt = activeCount >= 2 ? ' · Armonía +25%' : ' · Armonía +10%';
+    this.showBanner(`Sinergia activa: ${def.name}`, `${BLADE_DEFS[a].name} + ${BLADE_DEFS[b].name}${bonusTxt}`, 'cyan');
     this.persist();
     this.emitHud();
     return true;
@@ -703,29 +743,70 @@ export class SpinMasterEngine {
     audio.unlock();
     const owned = this.save.unlockedBlades.length > 0 ? this.save.unlockedBlades : STARTER_BLADES;
     const ownedSet = new Set<BladeType>(owned);
-    const pairs: [BladeType, BladeType, BladeType][] = [
-      ['solar', 'void', 'chaos'],
-      ['chaos', 'crystal', 'plasma'],
-      ['ice', 'fire', 'electric'],
-      ['void', 'vortex', 'saw'],
-      ['solar', 'orbit', 'crystal'],
-    ];
-    const validPairs = pairs.filter((p) => p.every((b) => ownedSet.has(b)));
-    const pick: [BladeType, BladeType, BladeType] =
-      validPairs.length > 0
-        ? validPairs[Math.floor(Math.random() * validPairs.length)]
-        : [
-            owned[Math.floor(Math.random() * owned.length)],
-            owned[Math.floor(Math.random() * owned.length)],
-            owned[Math.floor(Math.random() * owned.length)],
-          ];
-    for (let i = 0; i < 3; i++) {
-      this.save.rings[i].bladeType = pick[i];
-      this.save.rings[i].direction = i % 2 === 0 ? 'cw' : 'ccw';
+    const activeSyns = new Set(detectRingSynergies(this.save.rings));
+    const unlockedSyns = RING_SYNERGY_ORDER.filter((sid) => {
+      const [a, b] = RING_SYNERGY_PAIRS[sid];
+      return ownedSet.has(a) && ownedSet.has(b);
+    });
+
+    const modes: Array<'counter' | 'cw' | 'ccw'> = ['counter', 'cw', 'ccw'];
+    const currentMode = this.save.rotationMode;
+    const nextModePool = modes.filter((m) => m !== currentMode);
+    const chosenMode = nextModePool[Math.floor(Math.random() * nextModePool.length)] ?? 'counter';
+
+    if (unlockedSyns.length > 0 && this.save.rings[1].enabled) {
+      const differentSyns = unlockedSyns.filter((sid) => !activeSyns.has(sid));
+      const pool = differentSyns.length > 0 ? differentSyns : unlockedSyns;
+      const pickedSyn = pool[Math.floor(Math.random() * pool.length)];
+      const [a, b] = RING_SYNERGY_PAIRS[pickedSyn];
+      this.save.rings[0].bladeType = a;
+      this.save.rings[1].bladeType = b;
+
+      // Pick a distinct 3rd blade, preferring one that completes a 2nd synergy
+      const otherOwned = owned.filter((x) => x !== a && x !== b);
+      let third: BladeType = otherOwned[Math.floor(Math.random() * otherOwned.length)] ?? owned[Math.floor(Math.random() * owned.length)];
+      const bonusThirds = otherOwned.filter((cand) =>
+        RING_SYNERGY_ORDER.some((sid) => {
+          const [p1, p2] = RING_SYNERGY_PAIRS[sid];
+          return (p1 === cand && (p2 === a || p2 === b)) || (p2 === cand && (p1 === a || p1 === b));
+        })
+      );
+      if (bonusThirds.length > 0) {
+        third = bonusThirds[Math.floor(Math.random() * bonusThirds.length)];
+      }
+      this.save.rings[2].bladeType = third;
+      this.save.rotationMode = chosenMode;
+      this.save.rings[0].direction = chosenMode === 'ccw' ? 'ccw' : 'cw';
+      this.save.rings[1].direction = chosenMode === 'counter' ? 'ccw' : this.save.rings[0].direction;
+      this.save.rings[2].direction = chosenMode === 'counter' ? 'cw' : this.save.rings[0].direction;
+
+      this.checkAchievements();
+      audio.playChaosEvent();
+      const totalSyns = detectRingSynergies(this.save.rings).length;
+      const synTitle = RING_SYNERGY_DEFS[pickedSyn].name;
+      const extra = totalSyns >= 2 ? ` · ${totalSyns} sinergias` : '';
+      this.showBanner(`Build Caos: ${synTitle}`, `${BLADE_DEFS[a].name} · ${BLADE_DEFS[b].name}${extra}`, 'violet');
+    } else {
+      // No unlocked synergy pair yet or Ring 2 locked: shuffle unlocked blades cleanly
+      const shuffled = [...owned].sort(() => Math.random() - 0.5);
+      const prevFirst = this.save.rings[0].bladeType;
+      if (shuffled.length >= 2 && shuffled[0] === prevFirst) {
+        [shuffled[0], shuffled[1]] = [shuffled[1], shuffled[0]];
+      }
+      for (let i = 0; i < 3; i++) {
+        this.save.rings[i].bladeType = shuffled[i % shuffled.length];
+      }
+      this.save.rotationMode = chosenMode;
+      this.save.rings[0].direction = chosenMode === 'ccw' ? 'ccw' : 'cw';
+      this.save.rings[1].direction = chosenMode === 'counter' ? 'ccw' : this.save.rings[0].direction;
+      this.save.rings[2].direction = chosenMode === 'counter' ? 'cw' : this.save.rings[0].direction;
+
+      audio.playChaosEvent();
+      const hint = !this.save.rings[1].enabled
+        ? ' · Desbloquea Anillo 2 para sinergias'
+        : ' · Desbloquea Fuego/Eléctrica/Sierra para sinergias';
+      this.showBanner('Build Caos aplicada', `${BLADE_DEFS[this.save.rings[0].bladeType].name}${hint}`, 'violet');
     }
-    this.save.rotationMode = 'counter';
-    audio.playChaosEvent();
-    this.showBanner('Build Caos aplicada', pick.map((b) => BLADE_DEFS[b].name).join(' · '), 'violet');
     this.persist();
     this.emitHud();
   }
@@ -849,6 +930,10 @@ export class SpinMasterEngine {
     if ((this.save.totalElites || 0) >= 15) unlock('elite_hunter');
     if ((this.save.ascensions || 0) >= 1) unlock('ascended');
     if ((this.save.totalMimics || 0) >= 1) unlock('mimic_caught');
+    if (this.save.unlockedBlades.length >= 6) unlock('spin_collector');
+    if (this.save.unlockedBlades.length >= BLADE_ORDER.length) unlock('spin_master');
+    if (detectRingSynergies(this.save.rings).length >= 2) unlock('synergy_architect');
+    if ((this.save.totalAlchemyUses || 0) >= 3) unlock('alchemy_user');
   }
 
   private getPowerUpDurationMult(): number {
@@ -895,10 +980,12 @@ export class SpinMasterEngine {
 
   private addShuttleCharge(amount: number): void {
     if (this.shuttleActiveLeft > 0) return;
+    const synCount = detectRingSynergies(this.save.rings).length;
     const bonus =
       (this.hasRelic('solar_dynamo') ? 1.35 : 1) *
       (1 + (this.save.enhances.shuttle_battery || 0) * 0.12) *
-      (this.modifier === 'cosmic_pulse' || this.modifier === 'pure_chaos' ? 1.5 : 1);
+      (this.modifier === 'cosmic_pulse' || this.modifier === 'pure_chaos' ? 1.5 : 1) *
+      (synCount >= 2 ? 1.1 : 1);
     const prev = this.shuttleCharge;
     this.shuttleCharge = Math.min(100, this.shuttleCharge + amount * bonus);
     if (prev < 100 && this.shuttleCharge >= 100) {
@@ -1282,6 +1369,34 @@ export class SpinMasterEngine {
     return true;
   }
 
+  upgradeBladeLevels(type: BladeType, count: number): number {
+    audio.unlock();
+    if (!this.save.unlockedBlades.includes(type) || count <= 0) {
+      audio.playError();
+      return 0;
+    }
+    let bought = 0;
+    const prevBonus = Math.floor(this.getTotalUpgrades() / UPGRADES_PER_HEART);
+    for (let i = 0; i < count; i++) {
+      const cost = getBladeUpgradeCost(type, this.save.bladeLevels[type]);
+      if (this.save.coins < cost) break;
+      this.save.coins -= cost;
+      this.save.bladeLevels[type] += 1;
+      this.save.totalUpgradesPurchased += 1;
+      bought += 1;
+    }
+    if (bought === 0) {
+      audio.playError();
+      return 0;
+    }
+    this.syncUpgradeHearts(prevBonus);
+    audio.playUpgrade();
+    this.showBanner(`${BLADE_DEFS[type].name} +${bought}`, `Nivel ${this.save.bladeLevels[type]}`, 'cyan');
+    this.persist();
+    this.emitHud();
+    return bought;
+  }
+
   unlockRing(ringIdx: 1 | 2): boolean {
     audio.unlock();
     if (this.save.rings[ringIdx].enabled) return false;
@@ -1597,7 +1712,11 @@ export class SpinMasterEngine {
 
   private triggerSynergy(synergy: SynergyId): void {
     const def = SYNERGY_DEFS[synergy];
-    const amp = 1 + this.save.tree.synergy_amp * 0.2 + (this.hasRelic('synergy_charm') ? 0.35 : 0);
+    const amp =
+      1 +
+      this.save.tree.synergy_amp * 0.2 +
+      (this.save.enhances.synergy_forge || 0) * 0.15 +
+      (this.hasRelic('synergy_charm') ? 0.35 : 0);
     const base = this.getSkillPower() * 48 * amp;
 
     this.stats.synergiesTriggered += 1;
@@ -2011,7 +2130,10 @@ export class SpinMasterEngine {
     const enhMult = 1 + (this.save.enhances.chaos_edge || 0) * 0.12;
     const ascMult = getAscensionMultiplier(this.save.ascensions || 0);
     const chaosEventMult = this.activeChaosEvent === 'chaos_overdrive' ? 1.8 : 1;
-    return coreMult * runMult * shuttleMult * furyMult * enhMult * ascMult * chaosEventMult;
+    const synCount = detectRingSynergies(this.save.rings).length;
+    const harmonyPassive = synCount >= 2 ? 1.25 : synCount >= 1 ? 1.1 : 1;
+    const harmonyRelic = this.hasRelic('harmony_core') ? 1 + synCount * 0.25 : 1;
+    return coreMult * runMult * shuttleMult * furyMult * enhMult * ascMult * chaosEventMult * harmonyPassive * harmonyRelic;
   }
 
   private getSkillPower(): number {
@@ -2636,7 +2758,11 @@ export class SpinMasterEngine {
             const isCrit = Math.random() < this.getCritChance();
             let dmg = bl.dmg * (isCrit ? this.getCritMultiplier() : 1);
 
+            const synForgeMult = 1 + (this.save.enhances.synergy_forge || 0) * 0.15;
             if (bl.type === 'saw' && en.type === 'boss') dmg *= 1.38 * elemBoost;
+            if (bl.type === 'saw' && (en.slowTimer > 0 || en.freezeTimer > 0) && ringSyns.includes('frost_saw')) {
+              dmg *= 1.35 * synForgeMult;
+            }
             if ((en.slowTimer > 0 || en.freezeTimer > 0) && this.hasRelic('cryo_fang')) dmg *= 1.3;
             if (en.freezeTimer > 0) dmg *= 1.25;
             if (
@@ -2682,18 +2808,25 @@ export class SpinMasterEngine {
               en.slowTimer = Math.max(en.slowTimer, 2.2 * elemBoost);
               if (isCrit) en.freezeTimer = Math.max(en.freezeTimer, 0.9);
               if (en.burnTimer > 0 && ringSyns.includes('thermal_shock')) {
-                this.triggerThermalShock(en, dmg * 0.9);
+                this.triggerThermalShock(en, dmg * 0.9 * synForgeMult);
               }
             } else if (bl.type === 'fire') {
               en.burnTimer = Math.max(en.burnTimer, 2.8);
               en.burnDps = Math.max(en.burnDps, bl.dmg * 0.52 * elemBoost);
               if ((en.slowTimer > 0 || en.freezeTimer > 0) && ringSyns.includes('thermal_shock')) {
-                this.triggerThermalShock(en, dmg * 0.9);
+                this.triggerThermalShock(en, dmg * 0.9 * synForgeMult);
+              }
+            } else if (bl.type === 'saw') {
+              if ((en.slowTimer > 0 || en.freezeTimer > 0) && ringSyns.includes('frost_saw')) {
+                if (isCrit || Math.random() < 0.35) {
+                  this.fireCrystalShards(en.x, en.y, Math.round(dmg * 0.45 * synForgeMult));
+                }
               }
             } else if (bl.type === 'electric') {
               const superC = ringSyns.includes('superconductor');
-              this.chainLightning(en, Math.round(dmg * (superC ? 0.72 : 0.58) * elemBoost), 2 + Math.floor(this.save.tree.elemental_mastery / 4), superC);
+              this.chainLightning(en, Math.round(dmg * (superC ? 0.72 * synForgeMult : 0.58) * elemBoost), 2 + Math.floor(this.save.tree.elemental_mastery / 4), superC);
             } else if (bl.type === 'vortex') {
+              let zapped = false;
               for (const other of this.enemies) {
                 if (other.id === en.id || other.type === 'boss') continue;
                 const od = Math.hypot(other.x - bl.x, other.y - bl.y);
@@ -2702,7 +2835,11 @@ export class SpinMasterEngine {
                   other.y += ((bl.y - other.y) / (od || 1)) * 18;
                   if (ringSyns.includes('solar_storm')) {
                     other.burnTimer = Math.max(other.burnTimer, 2.4);
-                    other.burnDps = Math.max(other.burnDps, bl.dmg * 0.42 * elemBoost);
+                    other.burnDps = Math.max(other.burnDps, bl.dmg * 0.42 * elemBoost * synForgeMult);
+                  }
+                  if (!zapped && ringSyns.includes('thunder_vortex')) {
+                    zapped = true;
+                    this.chainLightning(other, Math.round(dmg * 0.52 * elemBoost * synForgeMult), 2, false);
                   }
                 }
               }
@@ -2720,14 +2857,14 @@ export class SpinMasterEngine {
                 en.y += ((bl.y - en.y) / (hitDist || 1)) * 12;
               }
               if (ringSyns.includes('solar_eclipse')) {
-                this.triggerExplosion(en.x, en.y, 58, Math.round(dmg * 0.48), true);
+                this.triggerExplosion(en.x, en.y, 58, Math.round(dmg * 0.48 * synForgeMult), true);
               }
             } else if (bl.type === 'solar') {
               en.burnTimer = Math.max(en.burnTimer, 3.0);
               en.burnDps = Math.max(en.burnDps, bl.dmg * 0.6 * elemBoost);
               this.pools.spawnWave(en.x, en.y, 54, '#fbbf24', 0.22, 3, 'visual');
               if (ringSyns.includes('solar_eclipse')) {
-                this.triggerExplosion(en.x, en.y, 62, Math.round(dmg * 0.52), true);
+                this.triggerExplosion(en.x, en.y, 62, Math.round(dmg * 0.52 * synForgeMult), true);
               }
             } else if (bl.type === 'chaos') {
               const roll = Math.floor(Math.random() * 4);
@@ -2748,7 +2885,7 @@ export class SpinMasterEngine {
               if (this.chaosHitCounter >= 5) {
                 this.chaosHitCounter = 0;
                 this.addChaosGauge(8);
-                this.chainLightning(en, Math.round(dmg * 0.7), 3, false);
+                this.chainLightning(en, Math.round(dmg * 0.7 * synForgeMult), 3, false);
               }
             }
 
@@ -3096,7 +3233,9 @@ export class SpinMasterEngine {
         (this.save.difficulty === 'chaos' ? 3 : this.save.difficulty === 'shuttle' ? 2 : 0) +
         (this.save.selectedWorld === 'eclipse' || this.save.selectedWorld === 'abyss' ? 1 : 0);
       this.pools.spawnCoin(en.x, en.y, crystalDrop, true, true);
-      const essenceGain = Math.max(2, Math.round((3 + (this.mode === 'chaos' ? 3 : 0)) * essenceMult));
+      const essenceGain =
+        Math.max(2, Math.round((3 + (this.mode === 'chaos' ? 3 : 0)) * essenceMult)) +
+        (this.hasRelic('alchemist_orb') ? 2 : 0);
       this.save.chaosEssence = (this.save.chaosEssence || 0) + essenceGain;
       this.stats.essenceEarned += essenceGain;
       this.pools.spawnPickup(en.x - 16, en.y + 10, 'nutrient');
@@ -4607,6 +4746,30 @@ export class SpinMasterEngine {
     ctx.translate(this.playerX, this.playerY);
     ctx.scale(sq, 2 - sq);
 
+    // Subtle pulsing Ring Synergy Aura when 1+ ring synergies are active
+    const activeSyns = detectRingSynergies(this.save.rings);
+    if (activeSyns.length > 0) {
+      const auraColor = RING_SYNERGY_DEFS[activeSyns[0]].color;
+      const auraR = CORE_RADIUS + 8 + Math.sin(this.worldTime * 4.5) * 2.5;
+      ctx.save();
+      ctx.strokeStyle = auraColor;
+      ctx.globalAlpha = 0.28 + Math.sin(this.worldTime * 4.5) * 0.08;
+      ctx.lineWidth = activeSyns.length >= 2 ? 2.8 : 2;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, auraR, this.worldTime * 0.6, this.worldTime * 0.6 + Math.PI * 2);
+      ctx.stroke();
+      if (activeSyns.length >= 2) {
+        const secondColor = RING_SYNERGY_DEFS[activeSyns[1]].color;
+        ctx.strokeStyle = secondColor;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, auraR + 5, -this.worldTime * 0.9, -this.worldTime * 0.9 + Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     // Shield Vault dome when active
     if (this.shieldHp > 0 || this.skills.vault.activeLeft > 0) {
       const domeR = CORE_RADIUS + 18 + Math.sin(this.worldTime * 8) * 2.5;
@@ -5498,6 +5661,7 @@ export class SpinMasterEngine {
         totalTimeSec: this.save.totalTimeSec,
         totalSynergies: this.save.totalSynergies,
         totalShuttleBursts: this.save.totalShuttleBursts,
+        totalAlchemyUses: this.save.totalAlchemyUses || 0,
       },
       daily: {
         ...this.save.daily,

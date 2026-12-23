@@ -1,5 +1,5 @@
-export const LOCAL_VERSION_CODE = 4;
-export const LOCAL_VERSION_NAME = '3.1.0';
+export const LOCAL_VERSION_CODE = 5;
+export const LOCAL_VERSION_NAME = '3.2.0';
 
 const REPO_OWNER = 'DemonDevvv';
 const REPO_NAME = 'spin-master-shuttle-edition';
@@ -27,13 +27,14 @@ export interface RemoteVersionInfo {
   notes: string;
   downloadUrl: string;
   otaZipUrl?: string;
+  otaChecksum?: string;
   artifacts?: string[]; // e.g. ['OTA'] or ['APK', 'EXE']
   runNumber?: number;
 }
 
 interface CapacitorUpdaterPlugin {
   notifyAppReady?: () => Promise<unknown>;
-  download?: (options: { url: string; version: string }) => Promise<{ id: string; version?: string }>;
+  download?: (options: { url: string; version: string; checksum: string }) => Promise<{ id: string; version?: string }>;
   set?: (options: { id: string }) => Promise<unknown>;
 }
 
@@ -53,6 +54,7 @@ interface OtaManifest {
   title?: string;
   notes?: string;
   zipUrl?: string;
+  checksum?: string;
 }
 
 interface GitHubWorkflowRun {
@@ -96,13 +98,23 @@ export function notifyOtaAppReady(): void {
   }
 }
 
-/** Extracts a short readable error string from Capacitor/JS errors. */
+function normalizeSha256(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const clean = value.trim().toLowerCase();
+  return /^[a-f0-9]{64}$/.test(clean) ? clean : undefined;
+}
+
+/** Extracts a readable error string from Capacitor/JS errors. */
 export function formatUpdateError(err: unknown): string {
-  if (err && typeof err === 'object' && 'message' in err && typeof err.message === 'string' && err.message.trim()) {
-    return err.message.trim().slice(0, 120);
+  if (err && typeof err === 'object') {
+    const rec = err as { message?: unknown; code?: unknown };
+    if (typeof rec.message === 'string' && rec.message.trim()) {
+      const code = typeof rec.code === 'string' && rec.code.trim() ? ` [${rec.code.trim()}]` : '';
+      return `${rec.message.trim()}${code}`.slice(0, 220);
+    }
   }
   if (typeof err === 'string' && err.trim()) {
-    return err.trim().slice(0, 120);
+    return err.trim().slice(0, 220);
   }
   return 'Error desconocido';
 }
@@ -113,12 +125,17 @@ export async function applyOtaUpdate(info: RemoteVersionInfo): Promise<void> {
   if (!plugin?.download || !plugin?.set || !info.otaZipUrl) {
     throw new Error('OTA no disponible en este dispositivo.');
   }
+  const checksum = normalizeSha256(info.otaChecksum);
+  if (!checksum) {
+    throw new Error('Manifiesto OTA sin checksum SHA-256 válido.');
+  }
   const versionTag = info.runNumber ? `${info.versionName}-b${info.runNumber}` : `${info.versionName}-c${info.versionCode}`;
   let bundle: { id: string; version?: string };
   try {
     bundle = await plugin.download({
       url: info.otaZipUrl,
       version: versionTag,
+      checksum,
     });
   } catch (err) {
     throw new Error(`Descarga: ${formatUpdateError(err)}`);
@@ -229,6 +246,7 @@ export async function checkForUpdate(timeoutMs = 2000): Promise<RemoteVersionInf
           notes: noteLine || 'Nueva versión lista para instalar en la app.',
           downloadUrl: latestBuild?.run.html_url ?? DEFAULT_DOWNLOAD_URL,
           otaZipUrl: ota.zipUrl,
+          otaChecksum: normalizeSha256(ota.checksum),
           artifacts: isOtaSupported() ? ['OTA'] : latestBuild?.artifacts ?? ['OTA'],
           runNumber: ota.runNumber,
         };
@@ -255,6 +273,7 @@ export async function checkForUpdate(timeoutMs = 2000): Promise<RemoteVersionInf
         ...remoteMeta,
         downloadUrl: latestBuild?.run.html_url ?? remoteMeta.downloadUrl ?? DEFAULT_DOWNLOAD_URL,
         otaZipUrl: ota?.zipUrl,
+        otaChecksum: normalizeSha256(ota?.checksum),
         artifacts: isOtaSupported() && ota?.zipUrl ? ['OTA'] : latestBuild?.artifacts,
         runNumber: ota?.runNumber ?? latestBuild?.run.run_number,
       };

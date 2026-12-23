@@ -413,8 +413,10 @@ export function GameHUD({
               {' · '}Racha {hud.streak}
               {' · '}{hud.stats.dps} DPS
               {hud.ascensions > 0 ? ` · A${hud.ascensions}` : ''}
-              {hud.activeRingSynergies.length > 0
-                ? ` · ${RING_SYNERGY_DEFS[hud.activeRingSynergies[0]].name}`
+              {hud.activeRingSynergies.length >= 2
+                ? ` · ${hud.activeRingSynergies.length} Sin. (+25%)`
+                : hud.activeRingSynergies.length === 1
+                ? ` · ${RING_SYNERGY_DEFS[hud.activeRingSynergies[0]].name} (+10%)`
                 : ''}
             </span>
           )}

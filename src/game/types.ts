@@ -34,7 +34,9 @@ export type RingSynergyId =
   | 'solar_storm'
   | 'quantum_rift'
   | 'solar_eclipse'
-  | 'chaos_convergence';
+  | 'chaos_convergence'
+  | 'frost_saw'
+  | 'thunder_vortex';
 
 export type EnemyType =
   | 'basic'
@@ -72,7 +74,8 @@ export type EnhanceId =
   | 'dark_fortune'
   | 'living_overdrive'
   | 'blade_resonance'
-  | 'essence_siphon';
+  | 'essence_siphon'
+  | 'synergy_forge';
 
 export type ModifierId =
   | 'none'
@@ -112,7 +115,9 @@ export type RelicId =
   | 'chaos_crown'
   | 'vamp_heart'
   | 'time_anchor'
-  | 'aether_mirror';
+  | 'aether_mirror'
+  | 'harmony_core'
+  | 'alchemist_orb';
 
 export type PickupType =
   | 'nutrient'
@@ -159,7 +164,11 @@ export type AchievementId =
   | 'chaos_tamer'
   | 'elite_hunter'
   | 'ascended'
-  | 'mimic_caught';
+  | 'mimic_caught'
+  | 'spin_collector'
+  | 'spin_master'
+  | 'synergy_architect'
+  | 'alchemy_user';
 
 export type DailyMissionMetric = 'kills' | 'synergies' | 'shuttle' | 'crits' | 'bosses';
 
@@ -259,6 +268,7 @@ export interface SaveData {
   totalSynergies: number;
   totalShuttleBursts: number;
   totalUpgradesPurchased: number;
+  totalAlchemyUses: number;
   daily: DailyProgress;
   settings: {
     muted: boolean;
@@ -403,6 +413,7 @@ export interface HudSnapshot {
     totalTimeSec: number;
     totalSynergies: number;
     totalShuttleBursts: number;
+    totalAlchemyUses: number;
   };
   daily: DailyProgress;
   continueCost: number;

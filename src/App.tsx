@@ -134,6 +134,8 @@ export default function App() {
             onUpgradeCore={() => engineRef.current?.upgradeCoreLevel()}
             onUnlockBlade={(b) => engineRef.current?.unlockBlade(b)}
             onUpgradeBlade={(b) => engineRef.current?.upgradeBladeLevel(b)}
+            onUpgradeBladeMulti={(b, n) => engineRef.current?.upgradeBladeLevels(b, n)}
+            onApplyRingSynergy={(id) => engineRef.current?.applyRingSynergy(id)}
             onUnlockRing={(idx) => engineRef.current?.unlockRing(idx)}
             onAddBlade={(idx) => engineRef.current?.addBladeToRing(idx)}
             onSetRingBlade={(idx, bt) => engineRef.current?.setRingBladeType(idx, bt)}

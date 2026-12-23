@@ -1,7 +1,7 @@
 {
-  "versionCode": 4,
-  "versionName": "3.1.0",
+  "versionCode": 5,
+  "versionName": "3.2.0",
   "title": "Actualización disponible",
-  "notes": "v3.1 — Enhances y Spins: Desbloquea las 12 cuchillas (spins) de los anillos con monedas, nueva ficha detallada con descripción y estadísticas de cada spin y sinergia, 2 nuevos Enhances (Resonancia Orbital y Sifón de Esencia), Alquimia (400 oro → 5 Esencia), aviso de Enhances comprables y mejoras en la interfaz.",
+  "notes": "v3.2 — Sinergias Interactivas & Armería: ¡Toca cualquier sinergia de anillos para equiparla al instante! Build Caos ahora rota inteligentemente entre todas tus sinergias desbloqueadas, 2 nuevas sinergias (Ventisca Aserrada y Ciclón Voltaico), Armonía de Anillos (+10%/+25% daño), Enhance Forja de Sinergias, 2 nuevas reliquias (Núcleo Armónico y Orbe del Alquimista), 4 nuevos logros, botón +5 en Ficha del Spin y Aura de Sinergia en arena.",
   "downloadUrl": "https://github.com/DemonDevvv/spin-master-shuttle-edition/actions/workflows/build-apk-exe.yml"
 }

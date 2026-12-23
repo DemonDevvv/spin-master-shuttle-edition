@@ -43,6 +43,10 @@ export const ALCHEMY_GOLD_TO_ESSENCE_COST = 400;
 export const ALCHEMY_ESSENCE_GAIN = 5;
 export const STARTER_BLADES: BladeType[] = ['steel', 'ice'];
 
+export function getAlchemyCost(hasAlchemistOrb: boolean): number {
+  return hasAlchemistOrb ? Math.round(ALCHEMY_GOLD_TO_ESSENCE_COST * 0.75) : ALCHEMY_GOLD_TO_ESSENCE_COST;
+}
+
 export interface PowerUpMeta {
   id: 'fury' | 'haste' | 'midas' | 'crit_core' | 'aegis' | 'chrono' | 'clone' | 'vamp';
   label: string;
@@ -161,6 +165,7 @@ export const ENHANCE_ORDER: EnhanceId[] = [
   'living_overdrive',
   'blade_resonance',
   'essence_siphon',
+  'synergy_forge',
 ];
 
 export const ENHANCE_DEFS: Record<EnhanceId, EnhanceDef> = {
@@ -243,6 +248,16 @@ export const ENHANCE_DEFS: Record<EnhanceId, EnhanceDef> = {
     costStep: 4,
     color: '#a855f7',
     format: (l) => `+${l * 12}%`,
+  },
+  synergy_forge: {
+    id: 'synergy_forge',
+    name: 'Forja de Sinergias',
+    desc: 'Potencia el daño de sinergias de anillos y combos de habilidad',
+    maxLevel: 10,
+    baseCost: 5,
+    costStep: 4,
+    color: '#22d3ee',
+    format: (l) => `+${l * 15}%`,
   },
 };
 
@@ -652,6 +667,28 @@ export interface RingSynergyDef {
   color: string;
 }
 
+export const RING_SYNERGY_ORDER: RingSynergyId[] = [
+  'thermal_shock',
+  'superconductor',
+  'frost_saw',
+  'solar_storm',
+  'thunder_vortex',
+  'quantum_rift',
+  'solar_eclipse',
+  'chaos_convergence',
+];
+
+export const RING_SYNERGY_PAIRS: Record<RingSynergyId, [BladeType, BladeType]> = {
+  thermal_shock: ['ice', 'fire'],
+  superconductor: ['ice', 'electric'],
+  frost_saw: ['ice', 'saw'],
+  solar_storm: ['fire', 'vortex'],
+  thunder_vortex: ['electric', 'vortex'],
+  quantum_rift: ['crystal', 'plasma'],
+  solar_eclipse: ['solar', 'void'],
+  chaos_convergence: ['chaos', 'crystal'],
+};
+
 export const RING_SYNERGY_DEFS: Record<RingSynergyId, RingSynergyDef> = {
   thermal_shock: {
     id: 'thermal_shock',
@@ -667,12 +704,26 @@ export const RING_SYNERGY_DEFS: Record<RingSynergyId, RingSynergyDef> = {
     desc: 'Los rayos en cadena congelan y dañan +25% extra',
     color: '#facc15',
   },
+  frost_saw: {
+    id: 'frost_saw',
+    name: 'Ventisca Aserrada',
+    pairLabel: 'Hielo + Sierra',
+    desc: 'Sierra inflige +35% daño a ralentizados/congelados y lanza esquirlas',
+    color: '#67e8f9',
+  },
   solar_storm: {
     id: 'solar_storm',
     name: 'Tormenta Solar',
     pairLabel: 'Fuego + Vórtice',
     desc: 'Vórtice propaga quemaduras a enemigos cercanos',
     color: '#fb923c',
+  },
+  thunder_vortex: {
+    id: 'thunder_vortex',
+    name: 'Ciclón Voltaico',
+    pairLabel: 'Eléctrica + Vórtice',
+    desc: 'Vórtice descarga rayos en cadena sobre enemigos atraídos',
+    color: '#2dd4bf',
   },
   quantum_rift: {
     id: 'quantum_rift',
@@ -703,12 +754,10 @@ export function detectRingSynergies(rings: [RingConfig, RingConfig, RingConfig])
     if (r.enabled) active.add(r.bladeType);
   }
   const out: RingSynergyId[] = [];
-  if (active.has('ice') && active.has('fire')) out.push('thermal_shock');
-  if (active.has('ice') && active.has('electric')) out.push('superconductor');
-  if (active.has('fire') && active.has('vortex')) out.push('solar_storm');
-  if (active.has('crystal') && active.has('plasma')) out.push('quantum_rift');
-  if (active.has('solar') && active.has('void')) out.push('solar_eclipse');
-  if (active.has('chaos') && active.has('crystal')) out.push('chaos_convergence');
+  for (const id of RING_SYNERGY_ORDER) {
+    const [a, b] = RING_SYNERGY_PAIRS[id];
+    if (active.has(a) && active.has(b)) out.push(id);
+  }
   return out;
 }
 
@@ -859,6 +908,8 @@ export const RELIC_ORDER: RelicId[] = [
   'vamp_heart',
   'time_anchor',
   'aether_mirror',
+  'harmony_core',
+  'alchemist_orb',
 ];
 
 export const RELIC_DEFS: Record<RelicId, RelicDefinition> = {
@@ -958,6 +1009,22 @@ export const RELIC_DEFS: Record<RelicId, RelicDefinition> = {
     currency: 'coins',
     color: '#2dd4bf',
   },
+  harmony_core: {
+    id: 'harmony_core',
+    name: 'Núcleo Armónico',
+    desc: '+25% daño global por cada sinergia de anillos activa',
+    cost: 28,
+    currency: 'crystals',
+    color: '#22d3ee',
+  },
+  alchemist_orb: {
+    id: 'alchemist_orb',
+    name: 'Orbe del Alquimista',
+    desc: '-25% coste de Alquimia (300g → +5 E) y +2 Esencia en jefes',
+    cost: 640,
+    currency: 'coins',
+    color: '#c084fc',
+  },
 };
 
 export interface AchievementDef {
@@ -985,6 +1052,10 @@ export const ACHIEVEMENT_DEFS: AchievementDef[] = [
   { id: 'elite_hunter', name: 'Cazador de Élites', desc: 'Elimina 15 enemigos Élites', rewardCoins: 500, rewardCrystals: 6 },
   { id: 'ascended', name: 'Ascendido', desc: 'Realiza tu primera Ascensión', rewardCoins: 600, rewardCrystals: 8 },
   { id: 'mimic_caught', name: 'Cazatesoros', desc: 'Derrota un Mímico Dorado', rewardCoins: 380, rewardCrystals: 4 },
+  { id: 'spin_collector', name: 'Armero Novato', desc: 'Desbloquea 6 spins de anillos', rewardCoins: 320, rewardCrystals: 4 },
+  { id: 'spin_master', name: 'Maestro de Spins', desc: 'Desbloquea las 12 cuchillas de anillos', rewardCoins: 900, rewardCrystals: 10 },
+  { id: 'synergy_architect', name: 'Doble Armonía', desc: 'Activa 2 sinergias de anillos a la vez', rewardCoins: 420, rewardCrystals: 5 },
+  { id: 'alchemy_user', name: 'Transmutador', desc: 'Usa Alquimia Oro→Esencia 3 veces', rewardCoins: 350, rewardCrystals: 4 },
 ];
 
 export interface BestiaryEntry {
@@ -1406,6 +1477,7 @@ export function createDefaultEnhances(): Record<EnhanceId, number> {
     living_overdrive: 0,
     blade_resonance: 0,
     essence_siphon: 0,
+    synergy_forge: 0,
   };
 }
 
@@ -1511,6 +1583,7 @@ export function createDefaultSave(): SaveData {
     totalSynergies: 0,
     totalShuttleBursts: 0,
     totalUpgradesPurchased: 0,
+    totalAlchemyUses: 0,
     daily: {
       dateKey: today,
       completedChallenge: false,
