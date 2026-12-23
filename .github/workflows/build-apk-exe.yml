@@ -1,5 +1,9 @@
 name: Build APK & EXE
 
+concurrency:
+  group: spin-master-release-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
