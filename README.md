@@ -14,7 +14,7 @@ Arcade vertical de acción y supervivencia construido con React, TypeScript, Vit
 - Progresión diaria, logros, rueda de premios y guardado local.
 - Minijuego secreto inspirado en Friday Night Funkin'.
 - Controles táctiles y teclado, con calidad gráfica configurable.
-- El motor Canvas se detiene al enviar la app al segundo plano y reinicia el reloj al volver, reduciendo trabajo innecesario y evitando saltos de simulación.
+- El motor Canvas se detiene al enviar la app al segundo plano, libera teclas/gestos retenidos y evita crear bucles de animación duplicados al volver.
 - Aplicación Android (APK), versión portable para Windows y actualización OTA.
 
 ## Controles
@@ -55,12 +55,14 @@ npm run lint
 
 La versión pública se declara en `version.json`. El cliente compara `versionCode` remoto con `LOCAL_VERSION_CODE` en `src/game/updateCheck.ts`.
 
-- **v6.0.0 / versionCode 9**: siguiente versión sobre la línea v5.
+- **v6.1.0 / versionCode 10**: actualización incremental de prueba OTA sobre la v6.0.
 - Cada ejecución del workflow `Build APK & EXE` genera el APK, el EXE portable y un ZIP web OTA.
 - El workflow publica `ota.json`, el archivo numerado `dist-bN.zip` y el alias estable `dist.zip` en la rama `ota`.
 - El manifiesto contiene SHA-256; el cliente lo valida con CapacitorUpdater antes de instalar.
 - Si falla el ZIP numerado, el cliente intenta el alias estable con el mismo checksum.
 - El workflow verifica la integridad del ZIP, la presencia de `index.html` en la raíz y que el alias sea idéntico al archivo numerado.
+
+**Prueba de actualización v6.1:** instala la v5 o v6.0, abre el juego con conexión y espera el aviso `Spin Master v6.1 disponible`. Pulsa `Reintentar` y, al terminar la instalación OTA, comprueba que la app vuelve a abrir con normalidad. La progresión se conserva porque la actualización sustituye el bundle web, no el almacenamiento local.
 
 **Importante:** el aviso OTA aparece cuando la compilación remota ya está publicada en la rama `ota`. El commit que cambia el código inicia automáticamente el workflow; espera a que termine correctamente antes de probar la actualización desde una APK antigua.
 
