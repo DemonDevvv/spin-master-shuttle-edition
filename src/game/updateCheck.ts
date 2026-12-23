@@ -31,7 +31,7 @@ export interface RemoteVersionInfo {
   downloadUrl: string;
   otaZipUrl?: string;
   otaChecksum?: string;
-  artifacts?: string[]; // e.g. ['OTA'] or ['APK', 'EXE']
+  artifacts?: string[]; // e.g. ['OTA']
   runNumber?: number;
 }
 
@@ -222,24 +222,16 @@ async function fetchLatestActionsBuild(
   return null;
 }
 
-async function fetchRemoteVersionJson(signal: AbortSignal): Promise<RemoteVersionInfo | null> {
-  const res = await fetch(VERSION_CHECK_URL, {
-    cache: 'no-store',
-    signal,
-  });
+async function fetchRemoteVersionJson(
+  signal: AbortSignal
+): Promise<{ versionCode: number; notes: string } | null> {
+  const res = await fetch(VERSION_CHECK_URL, { cache: 'no-store', signal });
   if (!res.ok) return null;
-  const data = (await res.json()) as Partial<RemoteVersionInfo>;
-  const remoteCode = typeof data?.versionCode === 'number' && Number.isFinite(data.versionCode) ? data.versionCode : 0;
-  if (remoteCode <= 0) return null;
-
-  return {
-    versionCode: remoteCode,
-    versionName:
-      typeof data.versionName === 'string' && data.versionName.trim() ? data.versionName.trim() : `${remoteCode}.0.0`,
-    title: typeof data.title === 'string' && data.title.trim() ? data.title.trim() : 'Actualización disponible',
-    notes: typeof data.notes === 'string' ? data.notes.trim() : '',
-    downloadUrl: isSafeHttpUrl(data.downloadUrl) ? data.downloadUrl : DEFAULT_DOWNLOAD_URL,
-  };
+  const data = (await res.json()) as { versionCode?: unknown; notes?: unknown };
+  const versionCode =
+    typeof data?.versionCode === 'number' && Number.isFinite(data.versionCode) ? data.versionCode : 0;
+  if (versionCode <= 0) return null;
+  return { versionCode, notes: typeof data.notes === 'string' ? data.notes.trim() : '' };
 }
 
 export async function checkForUpdate(timeoutMs = 2000): Promise<RemoteVersionInfo | null> {
