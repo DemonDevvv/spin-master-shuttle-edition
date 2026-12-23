@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Download, Loader2, RefreshCw, Sparkles } from 'lucide-react';
+import { Loader2, RefreshCw, Sparkles } from 'lucide-react';
 import { applyOtaUpdate, formatUpdateError, isOtaSupported, RemoteVersionInfo } from '../game/updateCheck';
 
 interface UpdateBannerProps {
@@ -11,7 +11,7 @@ export const UpdateBanner: React.FC<UpdateBannerProps> = ({ info, onDismiss }) =
   const [status, setStatus] = useState<'idle' | 'updating' | 'error'>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const canApplyOta = Boolean(info.otaZipUrl && isOtaSupported());
+  const canApplyOta = Boolean(info.otaZipUrl && info.otaChecksum && isOtaSupported());
   const buildLabel = info.runNumber ? `Build #${info.runNumber}` : `v${info.versionName}`;
   const artifactsLabel = info.artifacts && info.artifacts.length > 0 ? info.artifacts.join(' · ') : '';
 
@@ -67,19 +67,7 @@ export const UpdateBanner: React.FC<UpdateBannerProps> = ({ info, onDismiss }) =
               Más tarde
             </button>
             {canApplyOta ? (
-              <>
-                {status === 'error' && (
-                  <a
-                    href={info.downloadUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-600/80 bg-slate-800/90 px-2.5 py-1.5 text-[11px] font-semibold text-slate-100 transition active:scale-95 hover:bg-slate-700"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    APK
-                  </a>
-                )}
-                <button
+              <><button
                   type="button"
                   onClick={handleOtaInstall}
                   disabled={status === 'updating'}
@@ -97,17 +85,10 @@ export const UpdateBanner: React.FC<UpdateBannerProps> = ({ info, onDismiss }) =
                     </>
                   )}
                 </button>
-              </>
-            ) : (
-              <a
-                href={info.downloadUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-amber-300/50 bg-amber-400 px-3 py-1.5 text-[11px] font-bold text-slate-950 transition active:scale-95 hover:bg-amber-300"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Descargar
-              </a>
+              </>) : (
+              <span className="text-[10px] font-semibold text-amber-200">
+                {isOtaSupported() ? 'Paquete OTA no válido; vuelve a comprobar más tarde.' : 'La actualización automática requiere la app Android.'}
+              </span>
             )}
           </div>
         </div>

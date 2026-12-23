@@ -1,6 +1,6 @@
 {
-  "versionCode": 10,
-  "versionName": "6.1.0",
-  "title": "Spin Master v6.1 disponible",
-  "notes": "V6.1 — actualización de prueba OTA; pausa en segundo plano más robusta, libera controles retenidos al cambiar de app y evita duplicar el bucle de animación. Ajustes menores de estabilidad."
+  "versionCode": 11,
+  "versionName": "6.2.0",
+  "title": "Spin Master v6.2 disponible",
+  "notes": "V6.2 — actualización OTA automática sin enlaces a GitHub Actions; comprobación ligera del manifiesto y la versión; una sola compilación web reutilizada para APK, EXE y OTA; motor Canvas con pausa/reanudación segura y controles liberados al cambiar de app."
 }

@@ -10,16 +10,59 @@ on:
       - main
     tags:
       - 'v*'
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.*'
+      - 'tsconfig*.json'
+      - 'electron/**'
+      - 'version.json'
+      - '.github/workflows/build-apk-exe.yml'
   workflow_dispatch:
 
 jobs:
+  build-web:
+    name: Build shared web bundle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies & build once
+        env:
+          VITE_BUILD_RUN_NUMBER: ${{ github.run_number }}
+          VITE_BUILD_COMMIT: ${{ github.sha }}
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+      - name: Upload shared web bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: SpinMaster-Web-Dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
   build-apk:
     name: Build Android APK
     runs-on: ubuntu-latest
+    needs: build-web
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Download shared web bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: SpinMaster-Web-Dist
+          path: dist
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
@@ -37,13 +80,8 @@ jobs:
         with:
           packages: 'platform-tools'
 
-      - name: Install dependencies & build web bundle
-        env:
-          VITE_BUILD_RUN_NUMBER: ${{ github.run_number }}
-          VITE_BUILD_COMMIT: ${{ github.sha }}
-        run: |
-          npm install --no-audit --no-fund
-          npm run build
+      - name: Install Capacitor dependencies
+        run: npm install --no-audit --no-fund
 
       - name: Wrap with Capacitor & lock portrait orientation
         run: |
@@ -99,10 +137,17 @@ jobs:
   build-exe:
     name: Build Windows EXE
     runs-on: windows-latest
+    needs: build-web
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Download shared web bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: SpinMaster-Web-Dist
+          path: dist
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
@@ -119,14 +164,6 @@ jobs:
         with:
           path: C:\Users\runneradmin\AppData\Local\electron-builder\Cache
           key: ${{ runner.os }}-electron-builder-v1
-
-      - name: Install dependencies & build web bundle
-        env:
-          VITE_BUILD_RUN_NUMBER: ${{ github.run_number }}
-          VITE_BUILD_COMMIT: ${{ github.sha }}
-        run: |
-          npm install --no-audit --no-fund
-          npm run build
 
       - name: Package portable Windows EXE with Electron
         shell: bash
@@ -182,6 +219,7 @@ jobs:
   publish-ota:
     name: Publish OTA Web Bundle
     runs-on: ubuntu-latest
+    needs: build-web
     permissions:
       contents: write
 
@@ -189,18 +227,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+      - name: Download shared web bundle
+        uses: actions/download-artifact@v4
         with:
-          node-version: 22
-
-      - name: Build web bundle with run metadata
-        env:
-          VITE_BUILD_RUN_NUMBER: ${{ github.run_number }}
-          VITE_BUILD_COMMIT: ${{ github.sha }}
-        run: |
-          npm install --no-audit --no-fund
-          npm run build
+          name: SpinMaster-Web-Dist
+          path: dist
 
       - name: Package clean OTA zip & ota.json
         env:
