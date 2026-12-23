@@ -1,6 +1,6 @@
-import React from 'react';
-import { Download, Sparkles } from 'lucide-react';
-import { RemoteVersionInfo } from '../game/updateCheck';
+import React, { useState } from 'react';
+import { Download, Loader2, RefreshCw, Sparkles } from 'lucide-react';
+import { applyOtaUpdate, isOtaSupported, RemoteVersionInfo } from '../game/updateCheck';
 
 interface UpdateBannerProps {
   info: RemoteVersionInfo;
@@ -8,6 +8,26 @@ interface UpdateBannerProps {
 }
 
 export const UpdateBanner: React.FC<UpdateBannerProps> = ({ info, onDismiss }) => {
+  const [status, setStatus] = useState<'idle' | 'updating' | 'error'>('idle');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const canApplyOta = Boolean(info.otaZipUrl && isOtaSupported());
+  const buildLabel = info.runNumber ? `Build #${info.runNumber}` : `v${info.versionName}`;
+  const artifactsLabel = info.artifacts && info.artifacts.length > 0 ? info.artifacts.join(' · ') : '';
+
+  const handleOtaInstall = async () => {
+    if (status === 'updating') return;
+    setStatus('updating');
+    setErrorMsg(null);
+    try {
+      await applyOtaUpdate(info);
+      // CapacitorUpdater.set() reloads the WebView automatically with the new bundle.
+    } catch {
+      setStatus('error');
+      setErrorMsg('No se pudo descargar. Reintenta con buena conexión.');
+    }
+  };
+
   return (
     <div
       role="status"
@@ -25,7 +45,8 @@ export const UpdateBanner: React.FC<UpdateBannerProps> = ({ info, onDismiss }) =
               {info.title || 'Actualización disponible'}
             </span>
             <span className="shrink-0 font-mono text-[11px] font-semibold text-amber-300 tabular-nums">
-              v{info.versionName}
+              {buildLabel}
+              {artifactsLabel ? ` · ${artifactsLabel}` : ''}
             </span>
           </div>
           {info.notes && (
@@ -33,23 +54,48 @@ export const UpdateBanner: React.FC<UpdateBannerProps> = ({ info, onDismiss }) =
               {info.notes}
             </p>
           )}
+          {errorMsg && (
+            <p className="mt-1 text-[10.5px] font-semibold text-rose-300">{errorMsg}</p>
+          )}
           <div className="mt-2 flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={onDismiss}
-              className="whitespace-nowrap rounded-lg border border-slate-700/80 bg-slate-900/90 px-2.5 py-1.5 text-[11px] font-semibold text-slate-300 transition active:scale-95 hover:bg-slate-800 hover:text-slate-100"
+              disabled={status === 'updating'}
+              className="whitespace-nowrap rounded-lg border border-slate-700/80 bg-slate-900/90 px-2.5 py-1.5 text-[11px] font-semibold text-slate-300 transition active:scale-95 hover:bg-slate-800 hover:text-slate-100 disabled:opacity-50"
             >
               Más tarde
             </button>
-            <a
-              href={info.downloadUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-amber-300/50 bg-amber-400 px-3 py-1.5 text-[11px] font-bold text-slate-950 transition active:scale-95 hover:bg-amber-300"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Descargar
-            </a>
+            {canApplyOta ? (
+              <button
+                type="button"
+                onClick={handleOtaInstall}
+                disabled={status === 'updating'}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-amber-300/50 bg-amber-400 px-3 py-1.5 text-[11px] font-bold text-slate-950 transition active:scale-95 hover:bg-amber-300 disabled:opacity-80"
+              >
+                {status === 'updating' ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Actualizando…
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    {status === 'error' ? 'Reintentar' : 'Actualizar'}
+                  </>
+                )}
+              </button>
+            ) : (
+              <a
+                href={info.downloadUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-amber-300/50 bg-amber-400 px-3 py-1.5 text-[11px] font-bold text-slate-950 transition active:scale-95 hover:bg-amber-300"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Descargar
+              </a>
+            )}
           </div>
         </div>
       </div>

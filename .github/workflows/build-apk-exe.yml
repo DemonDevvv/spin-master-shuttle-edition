@@ -34,13 +34,16 @@ jobs:
           packages: 'platform-tools'
 
       - name: Install dependencies & build web bundle
+        env:
+          VITE_BUILD_RUN_NUMBER: ${{ github.run_number }}
+          VITE_BUILD_COMMIT: ${{ github.sha }}
         run: |
           npm install --no-audit --no-fund
           npm run build
 
       - name: Wrap with Capacitor & lock portrait orientation
         run: |
-          npm install --no-save --no-audit --no-fund @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8
+          npm install --no-audit --no-fund @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capgo/capacitor-updater@8
           cat << 'EOF' > capacitor.config.json
           {
             "appId": "com.spinmaster.shuttle",
@@ -48,6 +51,11 @@ jobs:
             "webDir": "dist",
             "android": {
               "backgroundColor": "#050c1d"
+            },
+            "plugins": {
+              "CapacitorUpdater": {
+                "autoUpdate": false
+              }
             }
           }
           EOF
@@ -109,6 +117,9 @@ jobs:
           key: ${{ runner.os }}-electron-builder-v1
 
       - name: Install dependencies & build web bundle
+        env:
+          VITE_BUILD_RUN_NUMBER: ${{ github.run_number }}
+          VITE_BUILD_COMMIT: ${{ github.sha }}
         run: |
           npm install --no-audit --no-fund
           npm run build
@@ -163,3 +174,59 @@ jobs:
           name: SpinMaster-Windows-EXE
           path: desktop-build/release/*.exe
           if-no-files-found: error
+
+  publish-ota:
+    name: Publish OTA Web Bundle
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build web bundle with run metadata
+        env:
+          VITE_BUILD_RUN_NUMBER: ${{ github.run_number }}
+          VITE_BUILD_COMMIT: ${{ github.sha }}
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+
+      - name: Package dist.zip & ota.json
+        run: |
+          mkdir -p ota-out
+          (cd dist && zip -r ../ota-out/dist.zip .)
+          node -e '
+            const fs = require("fs");
+            const v = JSON.parse(fs.readFileSync("version.json", "utf8"));
+            const manifest = {
+              versionCode: v.versionCode || 2,
+              versionName: v.versionName || "2.0.0",
+              runNumber: Number(process.env.RUN_NUM || 0),
+              title: "Actualización disponible",
+              notes: process.env.COMMIT_MSG || v.notes || "",
+              zipUrl: "https://raw.githubusercontent.com/DemonDevvv/spin-master-shuttle-edition/ota/dist.zip"
+            };
+            fs.writeFileSync("ota-out/ota.json", JSON.stringify(manifest, null, 2));
+          '
+        env:
+          RUN_NUM: ${{ github.run_number }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+
+      - name: Publish to ota branch
+        run: |
+          cd ota-out
+          git init
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B ota
+          git add dist.zip ota.json
+          git commit -m "OTA build #${{ github.run_number }}"
+          git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          git push --force origin ota

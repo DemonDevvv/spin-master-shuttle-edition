@@ -10,7 +10,7 @@ import { TitleScreen } from './components/TitleScreen';
 import { UpdateBanner } from './components/UpdateBanner';
 import { DrawerTab, UpgradeDrawer } from './components/UpgradeDrawer';
 import { SpinMasterEngine } from './game/engine';
-import { checkForUpdate, RemoteVersionInfo } from './game/updateCheck';
+import { checkForUpdate, notifyOtaAppReady, RemoteVersionInfo } from './game/updateCheck';
 import { HudSnapshot } from './game/types';
 
 export default function App() {
@@ -36,6 +36,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    notifyOtaAppReady();
     let active = true;
     checkForUpdate(2000).then((remote) => {
       if (active && remote) setUpdateInfo(remote);

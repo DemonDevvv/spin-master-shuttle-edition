@@ -3,5 +3,5 @@
   "versionName": "2.0.0",
   "title": "Actualización disponible",
   "notes": "ULTRA V2 Shuttle Edition: 4 mundos/biomas, 9 cuchillas con sinergias de anillo, barra Sobrecarga Shuttle (Nutriente), dash táctico, 10 power-ups/orbes en arena (Furia, Turbina, Midas, Crít+, Égida, Nova...), +3% de dificultad progresiva por stage, 11 enemigos, 7 jefes, 8 reliquias, 12 logros, misiones diarias offline, racha de 7 días, almanaque y respaldo JSON.",
-  "downloadUrl": "https://github.com/DemonDevvv/spin-master-shuttle-edition/releases/latest"
+  "downloadUrl": "https://github.com/DemonDevvv/spin-master-shuttle-edition/actions/workflows/build-apk-exe.yml"
 }

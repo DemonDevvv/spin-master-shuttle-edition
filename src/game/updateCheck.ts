@@ -1,12 +1,24 @@
 export const LOCAL_VERSION_CODE = 2;
 export const LOCAL_VERSION_NAME = '2.0.0';
 
-// Raw GitHub URL used to check for newer releases without a backend server.
-export const VERSION_CHECK_URL =
-  'https://raw.githubusercontent.com/DemonDevvv/spin-master-shuttle-edition/main/version.json';
+const REPO_OWNER = 'DemonDevvv';
+const REPO_NAME = 'spin-master-shuttle-edition';
+const WORKFLOW_FILE = 'build-apk-exe.yml';
 
-export const DEFAULT_DOWNLOAD_URL =
-  'https://github.com/DemonDevvv/spin-master-shuttle-edition/releases/latest';
+// Build metadata injected automatically by GitHub Actions when packaging APK/EXE/OTA.
+const rawRunNum = Number(import.meta.env?.VITE_BUILD_RUN_NUMBER ?? 0);
+export const LOCAL_RUN_NUMBER = Number.isFinite(rawRunNum) && rawRunNum > 0 ? Math.floor(rawRunNum) : 0;
+
+// Public raw manifest served directly from the auto-published `ota` branch (no login required).
+export const OTA_MANIFEST_URL = `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/ota/ota.json`;
+
+// Secondary fallback metadata from `main/version.json`.
+export const VERSION_CHECK_URL = `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/main/version.json`;
+
+// GitHub Actions API endpoint for latest successful APK & EXE workflow run.
+export const ACTIONS_RUNS_URL = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/actions/workflows/${WORKFLOW_FILE}/runs?status=success&per_page=3`;
+
+export const DEFAULT_DOWNLOAD_URL = `https://github.com/${REPO_OWNER}/${REPO_NAME}/actions/workflows/${WORKFLOW_FILE}`;
 
 export interface RemoteVersionInfo {
   versionCode: number;
@@ -14,6 +26,153 @@ export interface RemoteVersionInfo {
   title: string;
   notes: string;
   downloadUrl: string;
+  otaZipUrl?: string;
+  artifacts?: string[]; // e.g. ['OTA'] or ['APK', 'EXE']
+  runNumber?: number;
+}
+
+interface CapacitorUpdaterPlugin {
+  notifyAppReady?: () => Promise<unknown>;
+  download?: (options: { url: string; version: string }) => Promise<{ id: string; version?: string }>;
+  set?: (options: { id: string }) => Promise<unknown>;
+}
+
+interface WindowWithCapacitor extends Window {
+  Capacitor?: {
+    isNativePlatform?: () => boolean;
+    Plugins?: {
+      CapacitorUpdater?: CapacitorUpdaterPlugin;
+    };
+  };
+}
+
+interface OtaManifest {
+  versionCode?: number;
+  versionName?: string;
+  runNumber?: number;
+  title?: string;
+  notes?: string;
+  zipUrl?: string;
+}
+
+interface GitHubWorkflowRun {
+  id: number;
+  run_number: number;
+  html_url: string;
+  head_commit?: { message?: string };
+}
+
+interface GitHubArtifact {
+  name: string;
+  expired: boolean;
+}
+
+function isSafeHttpUrl(url: unknown): url is string {
+  return typeof url === 'string' && (url.startsWith('https://') || url.startsWith('http://'));
+}
+
+function getUpdaterPlugin(): CapacitorUpdaterPlugin | null {
+  if (typeof window === 'undefined') return null;
+  const cap = (window as WindowWithCapacitor).Capacitor;
+  const plugin = cap?.Plugins?.CapacitorUpdater;
+  if (!plugin || typeof plugin.download !== 'function' || typeof plugin.set !== 'function') {
+    return null;
+  }
+  return plugin;
+}
+
+/** True when running inside the Capacitor Android APK with the OTA updater plugin loaded. */
+export function isOtaSupported(): boolean {
+  return getUpdaterPlugin() !== null;
+}
+
+/** Confirms to the native CapacitorUpdater plugin that the current bundle started cleanly. */
+export function notifyOtaAppReady(): void {
+  const plugin = getUpdaterPlugin();
+  if (plugin && typeof plugin.notifyAppReady === 'function') {
+    plugin.notifyAppReady().catch(() => {
+      // Ignore silently on non-native environments
+    });
+  }
+}
+
+/** Downloads and applies the OTA dist.zip directly inside the Android APK and reloads the app. */
+export async function applyOtaUpdate(info: RemoteVersionInfo): Promise<void> {
+  const plugin = getUpdaterPlugin();
+  if (!plugin?.download || !plugin?.set || !info.otaZipUrl) {
+    throw new Error('OTA no disponible en este dispositivo.');
+  }
+  const versionTag = info.runNumber ? `${info.versionName}-b${info.runNumber}` : `${info.versionName}-c${info.versionCode}`;
+  const bundle = await plugin.download({
+    url: info.otaZipUrl,
+    version: versionTag,
+  });
+  await plugin.set({ id: bundle.id });
+}
+
+async function fetchOtaManifest(signal: AbortSignal): Promise<OtaManifest | null> {
+  const res = await fetch(OTA_MANIFEST_URL, {
+    cache: 'no-store',
+    signal,
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as OtaManifest;
+  if (!data || !isSafeHttpUrl(data.zipUrl)) return null;
+  return data;
+}
+
+async function fetchLatestActionsBuild(
+  signal: AbortSignal
+): Promise<{ run: GitHubWorkflowRun; artifacts: string[] } | null> {
+  const res = await fetch(ACTIONS_RUNS_URL, {
+    cache: 'no-store',
+    signal,
+    headers: { Accept: 'application/vnd.github+json' },
+  });
+  if (!res.ok) return null;
+
+  const json = (await res.json()) as { workflow_runs?: GitHubWorkflowRun[] };
+  const runs = Array.isArray(json.workflow_runs) ? json.workflow_runs : [];
+
+  for (const run of runs) {
+    if (!run?.id || !run?.run_number || !isSafeHttpUrl(run.html_url)) continue;
+    const artRes = await fetch(
+      `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/actions/runs/${run.id}/artifacts`,
+      {
+        cache: 'no-store',
+        signal,
+        headers: { Accept: 'application/vnd.github+json' },
+      }
+    );
+    if (!artRes.ok) continue;
+    const artJson = (await artRes.json()) as { artifacts?: GitHubArtifact[] };
+    const active = (Array.isArray(artJson.artifacts) ? artJson.artifacts : []).filter((a) => !a.expired);
+    const labels: string[] = [];
+    if (active.some((a) => /apk/i.test(a.name))) labels.push('APK');
+    if (active.some((a) => /exe/i.test(a.name))) labels.push('EXE');
+    if (labels.length > 0) return { run, artifacts: labels };
+  }
+  return null;
+}
+
+async function fetchRemoteVersionJson(signal: AbortSignal): Promise<RemoteVersionInfo | null> {
+  const res = await fetch(VERSION_CHECK_URL, {
+    cache: 'no-store',
+    signal,
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as Partial<RemoteVersionInfo>;
+  const remoteCode = typeof data?.versionCode === 'number' && Number.isFinite(data.versionCode) ? data.versionCode : 0;
+  if (remoteCode <= 0) return null;
+
+  return {
+    versionCode: remoteCode,
+    versionName:
+      typeof data.versionName === 'string' && data.versionName.trim() ? data.versionName.trim() : `${remoteCode}.0.0`,
+    title: typeof data.title === 'string' && data.title.trim() ? data.title.trim() : 'Actualización disponible',
+    notes: typeof data.notes === 'string' ? data.notes.trim() : '',
+    downloadUrl: isSafeHttpUrl(data.downloadUrl) ? data.downloadUrl : DEFAULT_DOWNLOAD_URL,
+  };
 }
 
 export async function checkForUpdate(timeoutMs = 2000): Promise<RemoteVersionInfo | null> {
@@ -23,29 +182,62 @@ export async function checkForUpdate(timeoutMs = 2000): Promise<RemoteVersionInf
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const res = await fetch(VERSION_CHECK_URL, {
-      cache: 'no-store',
-      signal: controller.signal,
-    });
-    if (!res.ok) return null;
+    const [otaResult, actionsResult, versionResult] = await Promise.allSettled([
+      fetchOtaManifest(controller.signal),
+      fetchLatestActionsBuild(controller.signal),
+      fetchRemoteVersionJson(controller.signal),
+    ]);
 
-    const data = (await res.json()) as Partial<RemoteVersionInfo>;
-    const remoteCode = typeof data?.versionCode === 'number' && Number.isFinite(data.versionCode) ? data.versionCode : 0;
-    if (remoteCode <= LOCAL_VERSION_CODE) return null;
+    const ota = otaResult.status === 'fulfilled' ? otaResult.value : null;
+    const latestBuild = actionsResult.status === 'fulfilled' ? actionsResult.value : null;
+    const remoteMeta = versionResult.status === 'fulfilled' ? versionResult.value : null;
 
-    const safeUrl =
-      typeof data.downloadUrl === 'string' &&
-      (data.downloadUrl.startsWith('https://') || data.downloadUrl.startsWith('http://'))
-        ? data.downloadUrl
-        : DEFAULT_DOWNLOAD_URL;
+    // 1) Preferred: direct OTA bundle manifest pushed to the `ota` branch (no GitHub login needed)
+    if (ota && typeof ota.runNumber === 'number' && ota.runNumber > 0) {
+      const otaIsNewer =
+        (LOCAL_RUN_NUMBER > 0 && ota.runNumber > LOCAL_RUN_NUMBER) ||
+        (typeof ota.versionCode === 'number' && ota.versionCode > LOCAL_VERSION_CODE);
+      if (otaIsNewer) {
+        const noteLine = (ota.notes ?? '').split('\n')[0].trim();
+        return {
+          versionCode: typeof ota.versionCode === 'number' ? ota.versionCode : LOCAL_VERSION_CODE,
+          versionName: ota.versionName?.trim() || LOCAL_VERSION_NAME,
+          title: ota.title?.trim() || 'Actualización disponible',
+          notes: noteLine || 'Nueva versión lista para instalar en la app.',
+          downloadUrl: latestBuild?.run.html_url ?? DEFAULT_DOWNLOAD_URL,
+          otaZipUrl: ota.zipUrl,
+          artifacts: isOtaSupported() ? ['OTA'] : latestBuild?.artifacts ?? ['OTA'],
+          runNumber: ota.runNumber,
+        };
+      }
+    }
 
-    return {
-      versionCode: remoteCode,
-      versionName: typeof data.versionName === 'string' && data.versionName.trim() ? data.versionName.trim() : `${remoteCode}.0.0`,
-      title: typeof data.title === 'string' && data.title.trim() ? data.title.trim() : 'Actualización disponible',
-      notes: typeof data.notes === 'string' ? data.notes.trim() : '',
-      downloadUrl: safeUrl,
-    };
+    // 2) Fallback: newer Actions build without OTA manifest
+    if (LOCAL_RUN_NUMBER > 0 && latestBuild && latestBuild.run.run_number > LOCAL_RUN_NUMBER) {
+      const commitLine = (latestBuild.run.head_commit?.message ?? '').split('\n')[0].trim();
+      return {
+        versionCode: remoteMeta && remoteMeta.versionCode > LOCAL_VERSION_CODE ? remoteMeta.versionCode : LOCAL_VERSION_CODE,
+        versionName: remoteMeta && remoteMeta.versionCode > LOCAL_VERSION_CODE ? remoteMeta.versionName : LOCAL_VERSION_NAME,
+        title: 'Actualización disponible',
+        notes: commitLine || 'Nueva compilación lista para descargar.',
+        downloadUrl: latestBuild.run.html_url,
+        artifacts: latestBuild.artifacts,
+        runNumber: latestBuild.run.run_number,
+      };
+    }
+
+    // 3) Fallback: version.json check
+    if (remoteMeta && remoteMeta.versionCode > LOCAL_VERSION_CODE) {
+      return {
+        ...remoteMeta,
+        downloadUrl: latestBuild?.run.html_url ?? remoteMeta.downloadUrl ?? DEFAULT_DOWNLOAD_URL,
+        otaZipUrl: ota?.zipUrl,
+        artifacts: isOtaSupported() && ota?.zipUrl ? ['OTA'] : latestBuild?.artifacts,
+        runNumber: ota?.runNumber ?? latestBuild?.run.run_number,
+      };
+    }
+
+    return null;
   } catch {
     // Offline mode or timeout: fail silently without slowing down boot
     return null;
