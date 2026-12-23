@@ -3,6 +3,7 @@ import {
   Check,
   Coins,
   Diamond,
+  Download,
   Heart,
   Lock,
   Plus,
@@ -11,24 +12,42 @@ import {
   Save,
   Sparkles,
   Trash2,
+  Upload,
   Vibrate,
   X,
 } from 'lucide-react';
 import {
+  ACHIEVEMENT_DEFS,
+  BESTIARY_ENTRIES,
   BLADE_DEFS,
   BLADE_ORDER,
   getBladeUpgradeCost,
   getCoreUpgradeCost,
+  getDailyStreakReward,
   getPermNodeCost,
   getRunUpgradeCost,
+  getTodayKey,
   PERM_NODES,
+  RELIC_DEFS,
+  RELIC_ORDER,
   RING_EXTRA_BLADE_COST,
+  RING_SYNERGY_DEFS,
   RING_UNLOCK_COST,
   SKIN_DEFS,
 } from '../game/config';
-import { BladeType, CoreSkinId, HudSnapshot, PermNodeId, RunUpgrades } from '../game/types';
+import {
+  AchievementId,
+  BladeType,
+  CoreSkinId,
+  GraphicsQuality,
+  HudSnapshot,
+  PermNodeId,
+  RelicId,
+  RingSynergyId,
+  RunUpgrades,
+} from '../game/types';
 
-export type DrawerTab = 'upgrades' | 'rings' | 'extras';
+export type DrawerTab = 'upgrades' | 'rings' | 'relics' | 'missions' | 'extras';
 
 interface UpgradeDrawerProps {
   open: boolean;
@@ -45,11 +64,18 @@ interface UpgradeDrawerProps {
   onToggleRingDir: (ringIdx: 0 | 1 | 2) => void;
   onSetRotationMode: (mode: 'cw' | 'ccw' | 'counter') => void;
   onBuyPermNode: (id: PermNodeId) => void;
+  onToggleOrBuyRelic: (id: RelicId) => void;
+  onClaimAchievement: (id: AchievementId) => void;
+  onClaimDailyMission: (id: string) => void;
+  onClaimDailyStreak: () => void;
   onSelectSkin: (id: CoreSkinId) => void;
   onSavePreset: (idx: 0 | 1 | 2) => void;
   onLoadPreset: (idx: 0 | 1 | 2) => void;
+  onSetGraphics: (q: GraphicsQuality) => void;
   onToggleVibration: () => void;
   onToggleTrails: () => void;
+  onExportBackup: () => string;
+  onImportBackup: (raw: string) => boolean;
   onResetProgress: () => void;
 }
 
@@ -61,6 +87,8 @@ const RUN_UPGRADES: { id: keyof RunUpgrades; label: string; stat: string; max?: 
   { id: 'regen', label: 'Escudo Táctico', stat: '+1 escudo/fase', max: 4 },
   { id: 'greed', label: 'Botín Express', stat: '+18% monedas' },
 ];
+
+const RING_SYNERGY_ORDER: RingSynergyId[] = ['thermal_shock', 'superconductor', 'solar_storm', 'quantum_rift'];
 
 export function UpgradeDrawer({
   open,
@@ -77,28 +105,69 @@ export function UpgradeDrawer({
   onToggleRingDir,
   onSetRotationMode,
   onBuyPermNode,
+  onToggleOrBuyRelic,
+  onClaimAchievement,
+  onClaimDailyMission,
+  onClaimDailyStreak,
   onSelectSkin,
   onSavePreset,
   onLoadPreset,
+  onSetGraphics,
   onToggleVibration,
   onToggleTrails,
+  onExportBackup,
+  onImportBackup,
   onResetProgress,
 }: UpgradeDrawerProps) {
   const [confirmReset, setConfirmReset] = useState(false);
+  const [backupText, setBackupText] = useState('');
+  const [backupMsg, setBackupMsg] = useState<string | null>(null);
+  const [extrasSub, setExtrasSub] = useState<'skins' | 'almanac' | 'stats'>('skins');
 
   if (!open) return null;
 
   const coreCost = getCoreUpgradeCost(hud.coreLevel);
   const perHeart = hud.upgradesPerHeart || 14;
   const modHeart = hud.totalUpgrades % perHeart;
+  const todayKey = getTodayKey();
+  const streakClaimable = hud.daily.lastClaimDate !== todayKey;
+  const nextStreakDay = Math.min(7, hud.daily.streakDays + (streakClaimable ? 1 : 0));
+  const streakReward = getDailyStreakReward(nextStreakDay);
+
+  const handleExport = () => {
+    const json = onExportBackup();
+    setBackupText(json);
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(json).then(
+        () => setBackupMsg('Copia JSON generada y copiada.'),
+        () => setBackupMsg('Copia JSON lista abajo para copiar.')
+      );
+    } else {
+      setBackupMsg('Copia JSON lista abajo para copiar.');
+    }
+  };
+
+  const handleImport = () => {
+    if (!backupText.trim()) {
+      setBackupMsg('Pega primero tu copia JSON.');
+      return;
+    }
+    const ok = onImportBackup(backupText.trim());
+    setBackupMsg(ok ? 'Progreso restaurado correctamente.' : 'JSON inválido o dañado.');
+  };
+
+  const unclaimedMissionsCount =
+    (streakClaimable ? 1 : 0) +
+    hud.daily.missions.filter((m) => !m.claimed && m.progress >= m.target).length +
+    hud.unlockedAchievements.filter((id) => !hud.claimedAchievements.includes(id)).length;
 
   return (
     <div className="absolute inset-0 z-40 flex flex-col justify-end bg-[#020612]/78 animate-fade-in-fast">
-      <div className="max-h-[78%] w-full flex flex-col rounded-t-2xl border-t-2 border-sky-400/65 bg-[#061329] shadow-[0_-12px_40px_rgba(2,6,23,0.92)]">
+      <div className="max-h-[82%] w-full flex flex-col rounded-t-2xl border-t-2 border-sky-400/65 bg-[#061329] shadow-[0_-12px_40px_rgba(2,6,23,0.92)]">
         {/* Clean compact header */}
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-sky-500/20">
           <div className="min-w-0">
-            <h2 className="text-sm font-black text-white">Mejoras</h2>
+            <h2 className="text-sm font-black text-white">Taller Shuttle ULTRA V2</h2>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-[11px] tabular-nums">
               <span className="flex items-center gap-1 font-bold text-amber-300">
                 <Coins className="w-3.5 h-3.5" />
@@ -127,20 +196,22 @@ export function UpgradeDrawer({
           </button>
         </div>
 
-        {/* Simple 3-tab selector */}
-        <div className="grid grid-cols-3 gap-1 px-3 py-2 border-b border-sky-500/15 bg-[#050f22]">
+        {/* 5-tab selector */}
+        <div className="grid grid-cols-5 gap-1 px-2 py-1.5 border-b border-sky-500/15 bg-[#050f22]">
           {(
             [
               { id: 'upgrades', label: 'Mejoras' },
               { id: 'rings', label: 'Anillos' },
-              { id: 'extras', label: 'Skins y Presets' },
+              { id: 'relics', label: 'Reliquias' },
+              { id: 'missions', label: unclaimedMissionsCount > 0 ? `Logros·${unclaimedMissionsCount}` : 'Logros' },
+              { id: 'extras', label: 'Más' },
             ] as const
           ).map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => onTabChange(t.id)}
-              className={`py-2 px-2 rounded-lg text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
+              className={`py-1.5 px-1 rounded-lg text-[10.5px] font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
                 tab === t.id ? 'bg-sky-400 text-slate-950' : 'text-sky-200/75 hover:text-white'
               }`}
             >
@@ -151,7 +222,7 @@ export function UpgradeDrawer({
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto game-scroll p-3 space-y-3">
-          {/* TAB 1: MEJORAS (Simple 2-col run upgrades + Core + Permanent Tree) */}
+          {/* TAB 1: MEJORAS */}
           {tab === 'upgrades' && (
             <>
               <div className="text-[11px] font-bold text-sky-200/80 px-0.5">De partida (temporal)</div>
@@ -199,7 +270,6 @@ export function UpgradeDrawer({
                 })}
               </div>
 
-              {/* Permanent unique upgrades */}
               <div className="space-y-1.5 pt-1">
                 <div className="text-[11px] font-bold text-cyan-200/85 px-0.5">Permanentes (únicas)</div>
 
@@ -272,9 +342,35 @@ export function UpgradeDrawer({
             </>
           )}
 
-          {/* TAB 2: ANILLOS & CUCHILLAS */}
+          {/* TAB 2: ANILLOS (9 hojas + Sinergias de anillo) */}
           {tab === 'rings' && (
             <div className="space-y-2.5">
+              {/* Ring Synergies */}
+              <div className="rounded-xl border border-amber-400/25 bg-[#091b38] p-2.5 space-y-1.5">
+                <div className="text-[11px] font-bold text-amber-200">
+                  Sinergias de anillo ({hud.activeRingSynergies.length}/4 activas)
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {RING_SYNERGY_ORDER.map((sid) => {
+                    const def = RING_SYNERGY_DEFS[sid];
+                    const active = hud.activeRingSynergies.includes(sid);
+                    return (
+                      <div
+                        key={sid}
+                        className={`rounded-lg border px-2 py-1.5 ${
+                          active ? 'border-amber-300/60 bg-amber-400/12' : 'border-slate-700/50 bg-[#061124] opacity-65'
+                        }`}
+                      >
+                        <div className="text-[10.5px] font-extrabold truncate" style={{ color: active ? def.color : '#cbd5e1' }}>
+                          {def.name}
+                        </div>
+                        <div className="text-[9.5px] text-slate-300/80 truncate">{def.pairLabel}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#091b38] border border-sky-400/20">
                 {(
                   [
@@ -364,12 +460,13 @@ export function UpgradeDrawer({
                               key={bt}
                               type="button"
                               onClick={() => onSetRingBlade(rIdx, bt)}
-                              className={`py-1.5 px-2 rounded-lg border text-center cursor-pointer ${
+                              title={def.desc}
+                              className={`py-1.5 px-1.5 rounded-lg border text-center cursor-pointer ${
                                 active ? 'bg-[#123363]' : 'bg-[#071630] border-slate-700/70'
                               }`}
                               style={{ borderColor: active ? def.color : undefined }}
                             >
-                              <div className="text-[10.5px] font-extrabold truncate" style={{ color: def.color }}>
+                              <div className="text-[10px] font-extrabold truncate" style={{ color: def.color }}>
                                 {def.name}
                               </div>
                             </button>
@@ -381,8 +478,8 @@ export function UpgradeDrawer({
                 );
               })}
 
-              {/* Compact blade level row */}
-              <div className="grid grid-cols-3 gap-1.5 pt-1">
+              <div className="text-[11px] font-bold text-sky-200/80 px-0.5 pt-1">Niveles de cuchilla</div>
+              <div className="grid grid-cols-3 gap-1.5">
                 {BLADE_ORDER.map((bt) => {
                   const def = BLADE_DEFS[bt];
                   const lvl = hud.bladeLevels[bt];
@@ -398,7 +495,7 @@ export function UpgradeDrawer({
                         canBuy ? 'border-sky-400/30 bg-[#0a1d3d]' : 'border-slate-700/60 bg-[#071225] opacity-65 cursor-not-allowed'
                       }`}
                     >
-                      <div className="text-[10.5px] font-extrabold truncate" style={{ color: def.color }}>
+                      <div className="text-[10px] font-extrabold truncate" style={{ color: def.color }}>
                         {def.short} · N{lvl}
                       </div>
                       <div className="mt-1 text-[10.5px] font-black text-amber-300 tabular-nums">
@@ -411,135 +508,433 @@ export function UpgradeDrawer({
             </div>
           )}
 
-          {/* TAB 3: SKINS, PRESETS & OPCIONES */}
-          {tab === 'extras' && (
-            <div className="space-y-3">
-              <div className="grid grid-cols-3 gap-1.5">
-                {(Object.keys(SKIN_DEFS) as CoreSkinId[]).map((skinId) => {
-                  const def = SKIN_DEFS[skinId];
-                  const unlocked = hud.unlockedSkins.includes(skinId);
-                  const active = hud.selectedSkin === skinId;
-                  const canAfford = unlocked || (def.currency === 'coins' ? hud.coins >= def.cost : hud.crystals >= def.cost);
+          {/* TAB 3: RELIQUIAS (8 reliquias, máx 2 equipadas) */}
+          {tab === 'relics' && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between px-0.5 text-[11px]">
+                <span className="font-bold text-amber-200">Reliquias Shuttle</span>
+                <span className="font-bold text-sky-300 tabular-nums">
+                  {hud.equippedRelics.length}/2 equipadas
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-2">
+                {RELIC_ORDER.map((rId) => {
+                  const def = RELIC_DEFS[rId];
+                  const unlocked = hud.unlockedRelics.includes(rId);
+                  const equipped = hud.equippedRelics.includes(rId);
+                  const canAfford =
+                    unlocked || (def.currency === 'coins' ? hud.coins >= def.cost : hud.crystals >= def.cost);
                   return (
-                    <button
-                      key={skinId}
-                      type="button"
-                      disabled={!canAfford}
-                      onClick={() => onSelectSkin(skinId)}
-                      className={`p-2 rounded-xl border flex flex-col items-center gap-1.5 text-center cursor-pointer ${
-                        active ? 'border-sky-300 bg-[#123363]' : 'border-sky-400/20 bg-[#091b38]'
+                    <div
+                      key={rId}
+                      className={`flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl border ${
+                        equipped
+                          ? 'border-amber-300/70 bg-amber-400/10'
+                          : unlocked
+                          ? 'border-sky-400/30 bg-[#0a1d3d]'
+                          : 'border-slate-700/60 bg-[#071225]'
                       }`}
                     >
-                      <span
-                        className="w-7 h-7 rounded-full border-2"
-                        style={{
-                          background: `radial-gradient(circle, ${def.secondary}, ${def.primary} 60%, #0b1b34)`,
-                          borderColor: def.accent,
-                        }}
-                      />
-                      <span className="text-[10px] font-bold text-white leading-tight truncate w-full">{def.name}</span>
-                      <span className="text-[9.5px] font-extrabold tabular-nums">
-                        {active ? (
-                          <span className="text-emerald-300">Activa</span>
+                      <div className="min-w-0">
+                        <div className="text-xs font-extrabold truncate" style={{ color: def.color }}>
+                          {def.name}
+                        </div>
+                        <div className="mt-0.5 text-[10.5px] text-slate-300/85 leading-snug">{def.desc}</div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!canAfford}
+                        onClick={() => onToggleOrBuyRelic(rId)}
+                        className={`h-8 px-3 rounded-lg text-[11px] font-black shrink-0 flex items-center gap-1 tabular-nums cursor-pointer ${
+                          equipped
+                            ? 'bg-emerald-400 text-slate-950'
+                            : unlocked
+                            ? 'bg-sky-400 text-slate-950'
+                            : canAfford
+                            ? def.currency === 'coins'
+                              ? 'bg-amber-400 text-slate-950'
+                              : 'bg-violet-400 text-slate-950'
+                            : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                        }`}
+                      >
+                        {equipped ? (
+                          'Equipada'
                         ) : unlocked ? (
-                          <span className="text-sky-300">Usar</span>
+                          'Equipar'
                         ) : (
-                          <span className={def.currency === 'coins' ? 'text-amber-300' : 'text-violet-300'}>
-                            {def.cost} {def.currency === 'coins' ? 'oro' : '♦'}
-                          </span>
+                          <>
+                            {def.currency === 'coins' ? <Coins className="w-3 h-3" /> : <Diamond className="w-3 h-3" />}
+                            {def.cost}
+                          </>
                         )}
-                      </span>
-                    </button>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: MISIONES, RACHA DIARIA Y LOGROS */}
+          {tab === 'missions' && (
+            <div className="space-y-3">
+              {/* 7-Day Offline Streak */}
+              <div className="rounded-xl border border-amber-400/35 bg-[#0c2042] p-3 flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-black text-amber-200">
+                    Racha diaria · Día {Math.max(1, hud.daily.streakDays)}/7
+                  </div>
+                  <div className="text-[10.5px] text-sky-200/80 tabular-nums">
+                    Premio hoy: +{streakReward.coins} oro · +{streakReward.crystals} ♦
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={!streakClaimable}
+                  onClick={onClaimDailyStreak}
+                  className={`h-8 px-3 rounded-lg text-[11px] font-black shrink-0 cursor-pointer ${
+                    streakClaimable ? 'bg-amber-400 text-slate-950' : 'bg-emerald-900/50 text-emerald-300 cursor-default'
+                  }`}
+                >
+                  {streakClaimable ? 'Reclamar' : 'Reclamado'}
+                </button>
+              </div>
+
+              {/* 3 Daily Missions */}
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-bold text-sky-200/85 px-0.5">Misiones de hoy (offline)</div>
+                {hud.daily.missions.map((m) => {
+                  const done = m.progress >= m.target;
+                  const pct = Math.min(100, Math.round((m.progress / Math.max(1, m.target)) * 100));
+                  return (
+                    <div key={m.id} className="rounded-xl border border-sky-400/20 bg-[#091b38] px-3 py-2 flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-extrabold text-white truncate">{m.label}</div>
+                        <div className="mt-1 h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                          <div className="h-full bg-sky-400 transition-all" style={{ width: `${pct}%` }} />
+                        </div>
+                        <div className="mt-0.5 text-[10px] text-slate-300/80 tabular-nums">
+                          {Math.min(m.progress, m.target)}/{m.target} · +{m.rewardCoins} oro +{m.rewardCrystals} ♦
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!done || m.claimed}
+                        onClick={() => onClaimDailyMission(m.id)}
+                        className={`h-8 px-2.5 rounded-lg text-[10.5px] font-black shrink-0 cursor-pointer ${
+                          m.claimed
+                            ? 'bg-emerald-900/50 text-emerald-300 cursor-default'
+                            : done
+                            ? 'bg-emerald-400 text-slate-950'
+                            : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                        }`}
+                      >
+                        {m.claimed ? 'Listo' : done ? 'Reclamar' : `${pct}%`}
+                      </button>
+                    </div>
                   );
                 })}
               </div>
 
+              {/* 12 Achievements */}
               <div className="space-y-1.5">
-                {hud.presets.map((p, idx) => (
-                  <div key={p.id} className="px-3 py-2 rounded-xl border border-sky-400/25 bg-[#0a1d3d] flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-xs font-extrabold text-white truncate">{p.name}</div>
-                      <div className="text-[10px] text-sky-200/75 truncate">
-                        {p.rings.filter((r) => r.enabled).map((r) => `${BLADE_DEFS[r.bladeType].short}×${r.count}`).join(' / ')}
+                <div className="text-[11px] font-bold text-emerald-200/85 px-0.5">
+                  Logros ({hud.unlockedAchievements.length}/{ACHIEVEMENT_DEFS.length})
+                </div>
+                {ACHIEVEMENT_DEFS.map((a) => {
+                  const unlocked = hud.unlockedAchievements.includes(a.id);
+                  const claimed = hud.claimedAchievements.includes(a.id);
+                  return (
+                    <div
+                      key={a.id}
+                      className={`rounded-xl border px-3 py-2 flex items-center justify-between gap-2 ${
+                        claimed
+                          ? 'border-emerald-500/25 bg-emerald-950/15 opacity-80'
+                          : unlocked
+                          ? 'border-amber-400/50 bg-[#0d2750]'
+                          : 'border-slate-700/50 bg-[#071225] opacity-75'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-extrabold text-white truncate">{a.name}</div>
+                        <div className="text-[10px] text-slate-300/80 truncate">
+                          {a.desc} · +{a.rewardCoins} oro +{a.rewardCrystals} ♦
+                        </div>
                       </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
-                        onClick={() => onLoadPreset(idx as 0 | 1 | 2)}
-                        className="h-8 px-2.5 rounded-lg bg-sky-400 text-slate-950 text-[11px] font-black cursor-pointer"
+                        disabled={!unlocked || claimed}
+                        onClick={() => onClaimAchievement(a.id)}
+                        className={`h-8 px-2.5 rounded-lg text-[10.5px] font-black shrink-0 cursor-pointer ${
+                          claimed
+                            ? 'bg-emerald-900/50 text-emerald-300 cursor-default'
+                            : unlocked
+                            ? 'bg-amber-400 text-slate-950'
+                            : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                        }`}
                       >
-                        Usar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onSavePreset(idx as 0 | 1 | 2)}
-                        aria-label="Guardar preset"
-                        className="h-8 w-8 rounded-lg border border-sky-400/35 bg-[#0f2a56] text-sky-200 flex items-center justify-center cursor-pointer"
-                      >
-                        <Save className="w-3.5 h-3.5" />
+                        {claimed ? 'OK' : unlocked ? 'Reclamar' : 'Bloq.'}
                       </button>
                     </div>
-                  </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 5: MÁS (Skins, Presets, Gráficos, Bestiario, Estadísticas, Backup JSON, Reset) */}
+          {tab === 'extras' && (
+            <div className="space-y-3">
+              {/* Sub-nav inside Extras */}
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#091b38] border border-sky-400/20">
+                {(
+                  [
+                    { id: 'skins', label: 'Skins y Opc.' },
+                    { id: 'almanac', label: 'Bestiario' },
+                    { id: 'stats', label: 'Datos / Backup' },
+                  ] as const
+                ).map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setExtrasSub(s.id)}
+                    className={`py-1.5 rounded-lg text-[10.5px] font-bold whitespace-nowrap cursor-pointer ${
+                      extrasSub === s.id ? 'bg-sky-400 text-slate-950' : 'text-sky-200 hover:text-white'
+                    }`}
+                  >
+                    {s.label}
+                  </button>
                 ))}
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={onToggleVibration}
-                  className={`h-10 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
-                    hud.vibration ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200' : 'border-slate-700 bg-[#08152c] text-slate-400'
-                  }`}
-                >
-                  <Vibrate className="w-4 h-4" />
-                  Vibración {hud.vibration ? 'ON' : 'OFF'}
-                </button>
-                <button
-                  type="button"
-                  onClick={onToggleTrails}
-                  className={`h-10 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
-                    hud.trails ? 'border-sky-400/50 bg-sky-500/15 text-sky-200' : 'border-slate-700 bg-[#08152c] text-slate-400'
-                  }`}
-                >
-                  <Sparkles className="w-4 h-4" />
-                  Estelas {hud.trails ? 'ON' : 'OFF'}
-                </button>
-              </div>
+              {extrasSub === 'skins' && (
+                <>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {(Object.keys(SKIN_DEFS) as CoreSkinId[]).map((skinId) => {
+                      const def = SKIN_DEFS[skinId];
+                      const unlocked = hud.unlockedSkins.includes(skinId);
+                      const active = hud.selectedSkin === skinId;
+                      const canAfford = unlocked || (def.currency === 'coins' ? hud.coins >= def.cost : hud.crystals >= def.cost);
+                      return (
+                        <button
+                          key={skinId}
+                          type="button"
+                          disabled={!canAfford}
+                          onClick={() => onSelectSkin(skinId)}
+                          className={`p-2 rounded-xl border flex flex-col items-center gap-1 text-center cursor-pointer ${
+                            active ? 'border-sky-300 bg-[#123363]' : 'border-sky-400/20 bg-[#091b38]'
+                          }`}
+                        >
+                          <span
+                            className="w-6 h-6 rounded-full border-2"
+                            style={{
+                              background: `radial-gradient(circle, ${def.secondary}, ${def.primary} 60%, #0b1b34)`,
+                              borderColor: def.accent,
+                            }}
+                          />
+                          <span className="text-[9.5px] font-bold text-white leading-tight truncate w-full">{def.name}</span>
+                          <span className="text-[9px] font-extrabold tabular-nums">
+                            {active ? (
+                              <span className="text-emerald-300">Activa</span>
+                            ) : unlocked ? (
+                              <span className="text-sky-300">Usar</span>
+                            ) : (
+                              <span className={def.currency === 'coins' ? 'text-amber-300' : 'text-violet-300'}>
+                                {def.cost}{def.currency === 'coins' ? 'g' : '♦'}
+                              </span>
+                            )}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
 
-              <div className="pt-1 border-t border-sky-500/15">
-                {!confirmReset ? (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmReset(true)}
-                    className="h-9 w-full rounded-xl border border-rose-500/35 bg-rose-950/25 text-rose-300 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-rose-950/45 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Reiniciar todo el progreso
-                  </button>
-                ) : (
+                  <div className="space-y-1.5">
+                    {hud.presets.map((p, idx) => (
+                      <div key={p.id} className="px-3 py-2 rounded-xl border border-sky-400/25 bg-[#0a1d3d] flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-xs font-extrabold text-white truncate">{p.name}</div>
+                          <div className="text-[10px] text-sky-200/75 truncate">
+                            {p.rings.filter((r) => r.enabled).map((r) => `${BLADE_DEFS[r.bladeType].short}×${r.count}`).join(' / ')}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => onLoadPreset(idx as 0 | 1 | 2)}
+                            className="h-8 px-2.5 rounded-lg bg-sky-400 text-slate-950 text-[11px] font-black cursor-pointer"
+                          >
+                            Usar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onSavePreset(idx as 0 | 1 | 2)}
+                            aria-label="Guardar preset"
+                            className="h-8 w-8 rounded-lg border border-sky-400/35 bg-[#0f2a56] text-sky-200 flex items-center justify-center cursor-pointer"
+                          >
+                            <Save className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Graphics quality */}
+                  <div className="space-y-1">
+                    <div className="text-[10.5px] font-bold text-sky-200/80 px-0.5">Calidad gráfica</div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          { id: 'low', label: 'Ahorro' },
+                          { id: 'standard', label: 'Estándar' },
+                          { id: 'ultra', label: 'Ultra' },
+                        ] as const
+                      ).map((g) => (
+                        <button
+                          key={g.id}
+                          type="button"
+                          onClick={() => onSetGraphics(g.id)}
+                          className={`h-9 rounded-lg border text-xs font-bold cursor-pointer ${
+                            hud.graphics === g.id
+                              ? 'border-sky-300 bg-sky-400 text-slate-950'
+                              : 'border-sky-400/20 bg-[#091b38] text-sky-200'
+                          }`}
+                        >
+                          {g.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
-                      onClick={() => setConfirmReset(false)}
-                      className="h-9 rounded-xl border border-slate-600 bg-[#091b38] text-slate-200 text-xs font-bold cursor-pointer"
+                      onClick={onToggleVibration}
+                      className={`h-9 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                        hud.vibration ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200' : 'border-slate-700 bg-[#08152c] text-slate-400'
+                      }`}
                     >
-                      Cancelar
+                      <Vibrate className="w-4 h-4" />
+                      Vibración {hud.vibration ? 'ON' : 'OFF'}
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        setConfirmReset(false);
-                        onResetProgress();
-                      }}
-                      className="h-9 rounded-xl bg-rose-500 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                      onClick={onToggleTrails}
+                      className={`h-9 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                        hud.trails ? 'border-sky-400/50 bg-sky-500/15 text-sky-200' : 'border-slate-700 bg-[#08152c] text-slate-400'
+                      }`}
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      Sí, borrar todo
+                      <Sparkles className="w-4 h-4" />
+                      Estelas {hud.trails ? 'ON' : 'OFF'}
                     </button>
                   </div>
-                )}
-              </div>
+                </>
+              )}
+
+              {extrasSub === 'almanac' && (
+                <div className="space-y-1.5">
+                  {BESTIARY_ENTRIES.map((e) => (
+                    <div key={e.type} className="rounded-xl border border-sky-400/20 bg-[#091b38] px-3 py-2 flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-extrabold" style={{ color: e.color }}>{e.name}</span>
+                          <span className="text-[10px] text-slate-400">{e.role}</span>
+                        </div>
+                        <div className="text-[10.5px] text-slate-300/85 mt-0.5 leading-snug">{e.tip}</div>
+                      </div>
+                      <span className="shrink-0 text-[10.5px] font-black text-sky-200 tabular-nums">
+                        {hud.enemyKillsByType[e.type] ?? 0}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {extrasSub === 'stats' && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {[
+                      { label: 'Partidas', value: hud.lifetime.totalRuns },
+                      { label: 'Bajas totales', value: hud.lifetime.totalKills },
+                      { label: 'Jefes', value: hud.lifetime.totalBosses },
+                      { label: 'Mejor racha', value: hud.lifetime.bestStreak },
+                      { label: 'Sinergias', value: hud.lifetime.totalSynergies },
+                      { label: 'Sobrecargas', value: hud.lifetime.totalShuttleBursts },
+                    ].map((s) => (
+                      <div key={s.label} className="rounded-xl border border-sky-400/20 bg-[#091b38] p-2 text-center">
+                        <div className="text-sm font-black text-white tabular-nums">{s.value}</div>
+                        <div className="text-[9.5px] text-sky-200/75">{s.label}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Export / Import offline JSON backup */}
+                  <div className="rounded-xl border border-sky-400/25 bg-[#091b38] p-2.5 space-y-2">
+                    <div className="text-[11px] font-bold text-sky-200">Copia de seguridad local (JSON)</div>
+                    <textarea
+                      value={backupText}
+                      onChange={(e) => setBackupText(e.target.value)}
+                      rows={3}
+                      placeholder="Pulsa Exportar para generar tu copia o pega aquí una copia para restaurar..."
+                      className="w-full rounded-lg border border-sky-400/25 bg-[#050f22] p-2 text-[10px] font-mono text-sky-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={handleExport}
+                        className="h-8 rounded-lg border border-sky-400/40 bg-[#0d2750] text-sky-100 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        Exportar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleImport}
+                        className="h-8 rounded-lg bg-sky-400 text-slate-950 text-[11px] font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        Importar
+                      </button>
+                    </div>
+                    {backupMsg && <p className="text-[10.5px] text-emerald-300">{backupMsg}</p>}
+                  </div>
+
+                  {/* Reset */}
+                  <div className="pt-1 border-t border-sky-500/15">
+                    {!confirmReset ? (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmReset(true)}
+                        className="h-9 w-full rounded-xl border border-rose-500/35 bg-rose-950/25 text-rose-300 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-rose-950/45 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Reiniciar todo el progreso
+                      </button>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmReset(false)}
+                          className="h-9 rounded-xl border border-slate-600 bg-[#091b38] text-slate-200 text-xs font-bold cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmReset(false);
+                            onResetProgress();
+                          }}
+                          className="h-9 rounded-xl bg-rose-500 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Sí, borrar todo
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

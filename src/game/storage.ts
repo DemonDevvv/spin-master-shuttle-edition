@@ -1,18 +1,37 @@
-import { createDefaultSave, LEGACY_SAVE_KEY, SAVE_KEY, SAVE_VERSION } from './config';
-import { RingConfig, SaveData } from './types';
+import {
+  BLADE_ORDER,
+  createDailyMissions,
+  createDefaultSave,
+  createEmptyEnemyKills,
+  getTodayKey,
+  LEGACY_SAVE_KEY,
+  RELIC_ORDER,
+  SAVE_KEY,
+  SAVE_VERSION,
+  SKIN_DEFS,
+  WORLD_ORDER,
+} from './config';
+import { CoreSkinId, RelicId, RingConfig, SaveData } from './types';
 
 function clampRing(raw: Partial<RingConfig> | undefined, fallback: RingConfig): RingConfig {
   if (!raw || typeof raw !== 'object') return { ...fallback };
-  const validBlades: RingConfig['bladeType'][] = ['steel', 'ice', 'fire', 'electric', 'saw', 'orbit'];
   return {
     enabled: typeof raw.enabled === 'boolean' ? raw.enabled : fallback.enabled,
     direction: raw.direction === 'cw' || raw.direction === 'ccw' ? raw.direction : fallback.direction,
-    bladeType: typeof raw.bladeType === 'string' && validBlades.includes(raw.bladeType as RingConfig['bladeType'])
-      ? (raw.bladeType as RingConfig['bladeType'])
-      : fallback.bladeType,
-    count: typeof raw.count === 'number' && Number.isFinite(raw.count) ? Math.min(7, Math.max(1, Math.round(raw.count))) : fallback.count,
+    bladeType:
+      typeof raw.bladeType === 'string' && BLADE_ORDER.includes(raw.bladeType as RingConfig['bladeType'])
+        ? (raw.bladeType as RingConfig['bladeType'])
+        : fallback.bladeType,
+    count:
+      typeof raw.count === 'number' && Number.isFinite(raw.count)
+        ? Math.min(7, Math.max(1, Math.round(raw.count)))
+        : fallback.count,
     radiusScale: typeof raw.radiusScale === 'number' ? Math.min(1.12, Math.max(0.92, raw.radiusScale)) : 1,
   };
+}
+
+function num(v: unknown, fallback: number, min = 0): number {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.floor(v)) : fallback;
 }
 
 export function clearLegacySave(): void {
@@ -38,85 +57,132 @@ export function wipeAllSaveData(): SaveData {
   return fresh;
 }
 
+export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined): SaveData {
+  const defaults = createDefaultSave();
+  if (!parsed || typeof parsed !== 'object') return defaults;
+
+  const rings: [RingConfig, RingConfig, RingConfig] = [
+    clampRing(parsed.rings?.[0], defaults.rings[0]),
+    clampRing(parsed.rings?.[1], defaults.rings[1]),
+    clampRing(parsed.rings?.[2], defaults.rings[2]),
+  ];
+  rings[0].enabled = true;
+
+  const mergedPresets = defaults.presets.map((defPreset, idx) => {
+    const p = parsed.presets?.[idx];
+    if (!p || typeof p !== 'object') return defPreset;
+    const pRings: [RingConfig, RingConfig, RingConfig] = [
+      clampRing(p.rings?.[0], defPreset.rings[0]),
+      clampRing(p.rings?.[1], defPreset.rings[1]),
+      clampRing(p.rings?.[2], defPreset.rings[2]),
+    ];
+    pRings[0].enabled = true;
+    const skinOk = p.coreSkin && p.coreSkin in SKIN_DEFS ? p.coreSkin : defPreset.coreSkin;
+    return {
+      id: idx,
+      name: typeof p.name === 'string' && p.name.trim() ? p.name.slice(0, 14) : defPreset.name,
+      coreSkin: skinOk,
+      rotationMode:
+        p.rotationMode === 'cw' || p.rotationMode === 'ccw' || p.rotationMode === 'counter'
+          ? p.rotationMode
+          : defPreset.rotationMode,
+      rings: pRings,
+    };
+  }) as SaveData['presets'];
+
+  const validSkins: CoreSkinId[] = Array.isArray(parsed.unlockedSkins)
+    ? Array.from(new Set<CoreSkinId>(['glacier', ...parsed.unlockedSkins.filter((s): s is CoreSkinId => s in SKIN_DEFS)]))
+    : defaults.unlockedSkins;
+
+  const validRelics = Array.isArray(parsed.unlockedRelics)
+    ? Array.from(new Set(parsed.unlockedRelics.filter((r): r is RelicId => RELIC_ORDER.includes(r as RelicId))))
+    : [];
+
+  const equippedRelics = Array.isArray(parsed.equippedRelics)
+    ? Array.from(new Set(parsed.equippedRelics.filter((r): r is RelicId => validRelics.includes(r)))).slice(0, 2)
+    : [];
+
+  const today = getTodayKey();
+  const sameDay = parsed.daily?.dateKey === today && Array.isArray(parsed.daily?.missions) && parsed.daily.missions.length === 3;
+  const daily: SaveData['daily'] = {
+    dateKey: today,
+    completedChallenge: sameDay ? Boolean(parsed.daily?.completedChallenge) : false,
+    streakDays: num(parsed.daily?.streakDays, 0),
+    lastClaimDate: typeof parsed.daily?.lastClaimDate === 'string' ? parsed.daily.lastClaimDate : '',
+    missions: sameDay ? parsed.daily!.missions : createDailyMissions(today),
+  };
+
+  return {
+    version: SAVE_VERSION,
+    coins: num(parsed.coins, defaults.coins),
+    crystals: num(parsed.crystals, defaults.crystals),
+    coreLevel: num(parsed.coreLevel, 1, 1),
+    bladeLevels: { ...defaults.bladeLevels, ...(parsed.bladeLevels || {}) },
+    rings,
+    rotationMode:
+      parsed.rotationMode === 'cw' || parsed.rotationMode === 'ccw' || parsed.rotationMode === 'counter'
+        ? parsed.rotationMode
+        : defaults.rotationMode,
+    selectedWorld:
+      parsed.selectedWorld && WORLD_ORDER.includes(parsed.selectedWorld) ? parsed.selectedWorld : defaults.selectedWorld,
+    difficulty:
+      parsed.difficulty === 'relax' || parsed.difficulty === 'normal' || parsed.difficulty === 'shuttle'
+        ? parsed.difficulty
+        : defaults.difficulty,
+    selectedSkin: parsed.selectedSkin && parsed.selectedSkin in SKIN_DEFS ? parsed.selectedSkin : defaults.selectedSkin,
+    unlockedSkins: validSkins,
+    unlockedRelics: validRelics,
+    equippedRelics,
+    unlockedAchievements: Array.isArray(parsed.unlockedAchievements) ? Array.from(new Set(parsed.unlockedAchievements)) : [],
+    claimedAchievements: Array.isArray(parsed.claimedAchievements) ? Array.from(new Set(parsed.claimedAchievements)) : [],
+    enemyKillsByType: { ...createEmptyEnemyKills(), ...(parsed.enemyKillsByType || {}) },
+    tree: { ...defaults.tree, ...(parsed.tree || {}) },
+    presets: mergedPresets,
+    bestStage: {
+      campaign: num(parsed.bestStage?.campaign, 1, 1),
+      infinite: num(parsed.bestStage?.infinite, 1, 1),
+      bossrush: num(parsed.bestStage?.bossrush, 1, 1),
+      daily: num(parsed.bestStage?.daily, 1, 1),
+    },
+    lastStage: {
+      campaign: num(parsed.lastStage?.campaign, 1, 1),
+      infinite: num(parsed.lastStage?.infinite, 1, 1),
+      bossrush: num(parsed.lastStage?.bossrush, 1, 1),
+      daily: num(parsed.lastStage?.daily, 1, 1),
+    },
+    bestScore: { ...defaults.bestScore, ...(parsed.bestScore || {}) },
+    bestStreak: num(parsed.bestStreak, 0),
+    totalRuns: num(parsed.totalRuns, 0),
+    totalKills: num(parsed.totalKills, 0),
+    totalBosses: num(parsed.totalBosses, 0),
+    totalDamage: num(parsed.totalDamage, 0),
+    totalTimeSec: typeof parsed.totalTimeSec === 'number' && Number.isFinite(parsed.totalTimeSec) ? Math.max(0, parsed.totalTimeSec) : 0,
+    totalSynergies: num(parsed.totalSynergies, 0),
+    totalShuttleBursts: num(parsed.totalShuttleBursts, 0),
+    totalUpgradesPurchased: num(parsed.totalUpgradesPurchased, 0),
+    daily,
+    settings: {
+      muted: Boolean(parsed.settings?.muted ?? defaults.settings.muted),
+      vibration: Boolean(parsed.settings?.vibration ?? defaults.settings.vibration),
+      trails: Boolean(parsed.settings?.trails ?? defaults.settings.trails),
+      speed: parsed.settings?.speed === 1.5 || parsed.settings?.speed === 2 ? parsed.settings.speed : 1,
+      graphics:
+        parsed.settings?.graphics === 'low' || parsed.settings?.graphics === 'ultra' || parsed.settings?.graphics === 'standard'
+          ? parsed.settings.graphics
+          : 'standard',
+    },
+  };
+}
+
 export function loadSaveData(): SaveData {
   const defaults = createDefaultSave();
   if (typeof window === 'undefined') return defaults;
   try {
-    // Ensure old v1 progress is wiped cleanly per reset request
     window.localStorage.removeItem(LEGACY_SAVE_KEY);
-
     const raw = window.localStorage.getItem(SAVE_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<SaveData>;
-    if (!parsed || typeof parsed !== 'object' || parsed.version !== SAVE_VERSION) {
-      return defaults;
-    }
-
-    const rings: [RingConfig, RingConfig, RingConfig] = [
-      clampRing(parsed.rings?.[0], defaults.rings[0]),
-      clampRing(parsed.rings?.[1], defaults.rings[1]),
-      clampRing(parsed.rings?.[2], defaults.rings[2]),
-    ];
-    rings[0].enabled = true;
-
-    const mergedPresets = defaults.presets.map((defPreset, idx) => {
-      const p = parsed.presets?.[idx];
-      if (!p || typeof p !== 'object') return defPreset;
-      const pRings: [RingConfig, RingConfig, RingConfig] = [
-        clampRing(p.rings?.[0], defPreset.rings[0]),
-        clampRing(p.rings?.[1], defPreset.rings[1]),
-        clampRing(p.rings?.[2], defPreset.rings[2]),
-      ];
-      pRings[0].enabled = true;
-      return {
-        id: idx,
-        name: typeof p.name === 'string' && p.name.trim() ? p.name.slice(0, 14) : defPreset.name,
-        coreSkin: p.coreSkin || defPreset.coreSkin,
-        rotationMode: p.rotationMode === 'cw' || p.rotationMode === 'ccw' || p.rotationMode === 'counter' ? p.rotationMode : defPreset.rotationMode,
-        rings: pRings,
-      };
-    }) as SaveData['presets'];
-
-    const clampStage = (v: unknown) =>
-      typeof v === 'number' && Number.isFinite(v) ? Math.max(1, Math.floor(v)) : 1;
-
-    return {
-      version: SAVE_VERSION,
-      coins: typeof parsed.coins === 'number' && Number.isFinite(parsed.coins) ? Math.max(0, Math.floor(parsed.coins)) : defaults.coins,
-      crystals: typeof parsed.crystals === 'number' && Number.isFinite(parsed.crystals) ? Math.max(0, Math.floor(parsed.crystals)) : defaults.crystals,
-      coreLevel: typeof parsed.coreLevel === 'number' && Number.isFinite(parsed.coreLevel) ? Math.max(1, Math.floor(parsed.coreLevel)) : 1,
-      bladeLevels: { ...defaults.bladeLevels, ...(parsed.bladeLevels || {}) },
-      rings,
-      rotationMode: parsed.rotationMode === 'cw' || parsed.rotationMode === 'ccw' || parsed.rotationMode === 'counter' ? parsed.rotationMode : defaults.rotationMode,
-      selectedSkin: parsed.selectedSkin || defaults.selectedSkin,
-      unlockedSkins: Array.isArray(parsed.unlockedSkins) && parsed.unlockedSkins.length > 0 ? Array.from(new Set(['glacier', ...parsed.unlockedSkins])) : defaults.unlockedSkins,
-      tree: { ...defaults.tree, ...(parsed.tree || {}) },
-      presets: mergedPresets,
-      bestStage: {
-        campaign: clampStage(parsed.bestStage?.campaign),
-        infinite: clampStage(parsed.bestStage?.infinite),
-        bossrush: clampStage(parsed.bestStage?.bossrush),
-      },
-      lastStage: {
-        campaign: clampStage(parsed.lastStage?.campaign),
-        infinite: clampStage(parsed.lastStage?.infinite),
-        bossrush: clampStage(parsed.lastStage?.bossrush),
-      },
-      bestScore: { ...defaults.bestScore, ...(parsed.bestScore || {}) },
-      bestStreak: typeof parsed.bestStreak === 'number' ? Math.max(0, parsed.bestStreak) : 0,
-      totalKills: typeof parsed.totalKills === 'number' ? Math.max(0, parsed.totalKills) : 0,
-      totalBosses: typeof parsed.totalBosses === 'number' ? Math.max(0, parsed.totalBosses) : 0,
-      totalUpgradesPurchased:
-        typeof parsed.totalUpgradesPurchased === 'number' && Number.isFinite(parsed.totalUpgradesPurchased)
-          ? Math.max(0, Math.floor(parsed.totalUpgradesPurchased))
-          : 0,
-      settings: {
-        muted: Boolean(parsed.settings?.muted ?? defaults.settings.muted),
-        vibration: Boolean(parsed.settings?.vibration ?? defaults.settings.vibration),
-        trails: Boolean(parsed.settings?.trails ?? defaults.settings.trails),
-        speed: parsed.settings?.speed === 1.5 || parsed.settings?.speed === 2 ? parsed.settings.speed : 1,
-      },
-    };
+    return sanitizeSaveObject(parsed);
   } catch {
     return defaults;
   }
@@ -128,5 +194,21 @@ export function persistSaveData(data: SaveData): void {
     window.localStorage.setItem(SAVE_KEY, JSON.stringify(data));
   } catch {
     // Ignore storage quota issues cleanly offline
+  }
+}
+
+export function exportSaveJson(data: SaveData): string {
+  return JSON.stringify(data, null, 2);
+}
+
+export function importSaveJson(rawText: string): SaveData | null {
+  try {
+    const parsed = JSON.parse(rawText) as Partial<SaveData>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    const clean = sanitizeSaveObject(parsed);
+    persistSaveData(clean);
+    return clean;
+  } catch {
+    return null;
   }
 }

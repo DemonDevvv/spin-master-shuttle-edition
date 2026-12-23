@@ -1,29 +1,182 @@
 import {
+  AchievementId,
   BladeType,
   CoreSkinId,
+  DailyMissionState,
+  DifficultyId,
+  EnemyType,
   GameMode,
+  HazardType,
   ModifierId,
   PermNodeId,
+  RelicId,
   RingConfig,
+  RingSynergyId,
   SaveData,
   SkillId,
   SynergyId,
+  WorldId,
 } from './types';
 
 export const SAVE_KEY = 'spin_master_shuttle_v2';
 export const SAVE_VERSION = 2;
 export const LEGACY_SAVE_KEY = 'spin_master_shuttle_v1';
 
-// Logical virtual coordinate space (expanded 9:16 portrait arena)
+// Logical virtual coordinate space (9:16 portrait arena)
 export const ARENA_W = 540;
 export const ARENA_H = 960;
 export const CORE_X = 270;
 export const CORE_Y = 480;
 export const CORE_RADIUS = 38;
+export const MAX_CAMPAIGN_STAGES = 20;
 export const UPGRADES_PER_HEART = 14;
 export const BASE_HEART_REGEN_SEC = 35;
 export const LEVEL_COST_MULT = 1.15;
-export const BOSS_RUSH_COIN_MULT = 0.45; // -55% coins in Boss Rush (+20% vs previous -75% nerf)
+export const BOSS_RUSH_COIN_MULT = 0.45;
+export const DASH_COOLDOWN_SEC = 2.5;
+export const SHUTTLE_BURST_DURATION = 4.5;
+export const STAGE_DIFFICULTY_STEP = 0.03; // +3% dificultad por cada stage
+
+export interface PowerUpMeta {
+  id: 'fury' | 'haste' | 'midas' | 'crit_core' | 'aegis' | 'chrono';
+  label: string;
+  color: string;
+  duration: number;
+}
+
+export const POWERUP_HUD_ORDER: PowerUpMeta['id'][] = ['fury', 'haste', 'midas', 'crit_core', 'aegis', 'chrono'];
+
+export const POWERUP_HUD_DEFS: Record<PowerUpMeta['id'], PowerUpMeta> = {
+  fury: { id: 'fury', label: 'FURIA ×2', color: '#fb7185', duration: 7 },
+  haste: { id: 'haste', label: 'TURBINA', color: '#22d3ee', duration: 7 },
+  midas: { id: 'midas', label: 'MIDAS ×2', color: '#fbbf24', duration: 8 },
+  crit_core: { id: 'crit_core', label: 'CRÍT+', color: '#e879f9', duration: 6 },
+  aegis: { id: 'aegis', label: 'ÉGIDA', color: '#34d399', duration: 3.5 },
+  chrono: { id: 'chrono', label: 'CRONO', color: '#c084fc', duration: 4.5 },
+};
+
+export interface WorldDefinition {
+  id: WorldId;
+  name: string;
+  short: string;
+  desc: string;
+  bgInner: string;
+  bgMid: string;
+  bgOuter: string;
+  gridColor: string;
+  accent: string;
+  starColor: string;
+  defaultHazard: HazardType;
+  hpMult: number;
+  rewardMult: number;
+}
+
+export const WORLD_ORDER: WorldId[] = ['cryo', 'magma', 'volt', 'eclipse'];
+
+export const WORLD_DEFS: Record<WorldId, WorldDefinition> = {
+  cryo: {
+    id: 'cryo',
+    name: 'Bahía Criogénica',
+    short: 'CRIO',
+    desc: 'Hielo táctico equilibrado · Portales gélidos',
+    bgInner: '#0f2957',
+    bgMid: '#081734',
+    bgOuter: '#040a18',
+    gridColor: 'rgba(56, 189, 248, 0.08)',
+    accent: '#38bdf8',
+    starColor: 'rgba(125, 211, 252,',
+    defaultHazard: 'ice_portal',
+    hpMult: 1,
+    rewardMult: 1,
+  },
+  magma: {
+    id: 'magma',
+    name: 'Forja Volcánica',
+    short: 'MAGMA',
+    desc: 'Enemigos +18% vida · +25% oro · Grietas de fuego',
+    bgInner: '#4c1610',
+    bgMid: '#240b09',
+    bgOuter: '#0e0404',
+    gridColor: 'rgba(251, 146, 60, 0.085)',
+    accent: '#fb923c',
+    starColor: 'rgba(253, 186, 116,',
+    defaultHazard: 'fire_rift',
+    hpMult: 1.18,
+    rewardMult: 1.25,
+  },
+  volt: {
+    id: 'volt',
+    name: 'Nexo Voltaico',
+    short: 'VOLT',
+    desc: 'Enemigos +28% vida · +35% oro · Bobinas Tesla',
+    bgInner: '#1c2b59',
+    bgMid: '#0d1533',
+    bgOuter: '#050817',
+    gridColor: 'rgba(250, 204, 21, 0.08)',
+    accent: '#facc15',
+    starColor: 'rgba(254, 240, 138,',
+    defaultHazard: 'tesla_coil',
+    hpMult: 1.28,
+    rewardMult: 1.35,
+  },
+  eclipse: {
+    id: 'eclipse',
+    name: 'Eclipse Astral',
+    short: 'ECLIPSE',
+    desc: 'Enemigos +42% vida · +55% oro · Más cristales',
+    bgInner: '#2e154c',
+    bgMid: '#160926',
+    bgOuter: '#07030f',
+    gridColor: 'rgba(192, 132, 252, 0.09)',
+    accent: '#c084fc',
+    starColor: 'rgba(216, 180, 254,',
+    defaultHazard: 'tesla_coil',
+    hpMult: 1.42,
+    rewardMult: 1.55,
+  },
+};
+
+export interface DifficultyDef {
+  id: DifficultyId;
+  name: string;
+  desc: string;
+  hpMult: number;
+  speedMult: number;
+  rewardMult: number;
+  color: string;
+}
+
+export const DIFFICULTY_ORDER: DifficultyId[] = ['relax', 'normal', 'shuttle'];
+
+export const DIFFICULTY_DEFS: Record<DifficultyId, DifficultyDef> = {
+  relax: {
+    id: 'relax',
+    name: 'Relax',
+    desc: 'Enemigos -20% vida y velocidad',
+    hpMult: 0.8,
+    speedMult: 0.82,
+    rewardMult: 1.0,
+    color: '#34d399',
+  },
+  normal: {
+    id: 'normal',
+    name: 'Normal',
+    desc: 'Balance clásico Shuttle · +25% oro',
+    hpMult: 1.0,
+    speedMult: 1.0,
+    rewardMult: 1.25,
+    color: '#38bdf8',
+  },
+  shuttle: {
+    id: 'shuttle',
+    name: 'Pesadilla',
+    desc: 'Alta intensidad · +65% oro y más cristales',
+    hpMult: 1.35,
+    speedMult: 1.16,
+    rewardMult: 1.65,
+    color: '#fb7185',
+  },
+};
 
 export interface BladeDefinition {
   id: BladeType;
@@ -41,7 +194,17 @@ export interface BladeDefinition {
   costMult: number;
 }
 
-export const BLADE_ORDER: BladeType[] = ['steel', 'ice', 'fire', 'electric', 'saw', 'orbit'];
+export const BLADE_ORDER: BladeType[] = [
+  'steel',
+  'ice',
+  'fire',
+  'electric',
+  'saw',
+  'orbit',
+  'vortex',
+  'crystal',
+  'plasma',
+];
 
 export const BLADE_DEFS: Record<BladeType, BladeDefinition> = {
   steel: {
@@ -63,7 +226,7 @@ export const BLADE_DEFS: Record<BladeType, BladeDefinition> = {
     id: 'ice',
     name: 'Hielo',
     short: 'HIE',
-    desc: 'Ralentiza un 42% y congela en crítico',
+    desc: 'Ralentiza 42% y congela en crítico',
     color: '#67e8f9',
     glow: '#06b6d4',
     edge: '#ecfeff',
@@ -78,7 +241,7 @@ export const BLADE_DEFS: Record<BladeType, BladeDefinition> = {
     id: 'fire',
     name: 'Fuego',
     short: 'FUE',
-    desc: 'Aplica quemadura continua devastadora',
+    desc: 'Quemadura continua que funde armaduras',
     color: '#fb923c',
     glow: '#f97316',
     edge: '#ffedd5',
@@ -93,7 +256,7 @@ export const BLADE_DEFS: Record<BladeType, BladeDefinition> = {
     id: 'electric',
     name: 'Eléctrica',
     short: 'ELE',
-    desc: 'Descarga con rebotes en cadena (hasta 3)',
+    desc: 'Descarga con rebotes en cadena',
     color: '#facc15',
     glow: '#eab308',
     edge: '#fef9c3',
@@ -108,7 +271,7 @@ export const BLADE_DEFS: Record<BladeType, BladeDefinition> = {
     id: 'saw',
     name: 'Sierra',
     short: 'SIE',
-    desc: 'Multigolpe veloz ideal contra jefes',
+    desc: 'Multigolpe veloz ideal contra jefes y escudos',
     color: '#f43f5e',
     glow: '#fb7185',
     edge: '#ffe4e6',
@@ -121,7 +284,7 @@ export const BLADE_DEFS: Record<BladeType, BladeDefinition> = {
   },
   orbit: {
     id: 'orbit',
-    name: 'Órbita Amplia',
+    name: 'Órbita',
     short: 'ORB',
     desc: 'Lanza larga que barre zonas exteriores',
     color: '#a78bfa',
@@ -134,7 +297,104 @@ export const BLADE_DEFS: Record<BladeType, BladeDefinition> = {
     baseUpgradeCost: 90,
     costMult: 1.38,
   },
+  vortex: {
+    id: 'vortex',
+    name: 'Vórtice',
+    short: 'VOR',
+    desc: 'Atrae enemigos cercanos y golpea en área',
+    color: '#2dd4bf',
+    glow: '#14b8a6',
+    edge: '#ccfbf1',
+    baseDmg: 16,
+    reach: 29,
+    hitCd: 0.26,
+    unlockCost: 0,
+    baseUpgradeCost: 95,
+    costMult: 1.37,
+  },
+  crystal: {
+    id: 'crystal',
+    name: 'Cristal',
+    short: 'CRI',
+    desc: 'Perfora armaduras y dispara esquirlas',
+    color: '#e879f9',
+    glow: '#c026d3',
+    edge: '#fae8ff',
+    baseDmg: 21,
+    reach: 25,
+    hitCd: 0.26,
+    unlockCost: 0,
+    baseUpgradeCost: 100,
+    costMult: 1.39,
+  },
+  plasma: {
+    id: 'plasma',
+    name: 'Plasma',
+    short: 'PLA',
+    desc: 'Atraviesa escudos e inflige daño energético',
+    color: '#4ade80',
+    glow: '#22c55e',
+    edge: '#dcfce7',
+    baseDmg: 24,
+    reach: 27,
+    hitCd: 0.29,
+    unlockCost: 0,
+    baseUpgradeCost: 110,
+    costMult: 1.4,
+  },
 };
+
+export interface RingSynergyDef {
+  id: RingSynergyId;
+  name: string;
+  desc: string;
+  pairLabel: string;
+  color: string;
+}
+
+export const RING_SYNERGY_DEFS: Record<RingSynergyId, RingSynergyDef> = {
+  thermal_shock: {
+    id: 'thermal_shock',
+    name: 'Choque Térmico',
+    pairLabel: 'Hielo + Fuego',
+    desc: 'Golpear enemigos congelados o quemados genera explosión de vapor x1.6',
+    color: '#38bdf8',
+  },
+  superconductor: {
+    id: 'superconductor',
+    name: 'Superconductor',
+    pairLabel: 'Hielo + Eléctrica',
+    desc: 'Los rayos en cadena congelan y dañan +25% extra',
+    color: '#facc15',
+  },
+  solar_storm: {
+    id: 'solar_storm',
+    name: 'Tormenta Solar',
+    pairLabel: 'Fuego + Vórtice',
+    desc: 'Vórtice propaga quemaduras a enemigos cercanos',
+    color: '#fb923c',
+  },
+  quantum_rift: {
+    id: 'quantum_rift',
+    name: 'Fisura Cuántica',
+    pairLabel: 'Cristal + Plasma',
+    desc: '+15% probabilidad de crítico verdadero ignorando armadura',
+    color: '#e879f9',
+  },
+};
+
+export function detectRingSynergies(rings: [RingConfig, RingConfig, RingConfig]): RingSynergyId[] {
+  const active = new Set<BladeType>();
+  for (const r of rings) {
+    if (r.enabled) active.add(r.bladeType);
+  }
+  const out: RingSynergyId[] = [];
+  if (active.has('ice') && active.has('fire')) out.push('thermal_shock');
+  if (active.has('ice') && active.has('electric')) out.push('superconductor');
+  if (active.has('fire') && active.has('vortex')) out.push('solar_storm');
+  if (active.has('crystal') && active.has('plasma')) out.push('quantum_rift');
+  return out;
+}
 
 export interface SkinDefinition {
   id: CoreSkinId;
@@ -215,7 +475,161 @@ export const SKIN_DEFS: Record<CoreSkinId, SkinDefinition> = {
     accent: '#38bdf8',
     trail: 'rgba(244, 114, 182, 0.5)',
   },
+  obsidian: {
+    id: 'obsidian',
+    name: 'Obsidiana Carmesí',
+    desc: 'Forja oscura con filo rojo',
+    cost: 900,
+    currency: 'coins',
+    primary: '#f43f5e',
+    secondary: '#ffe4e6',
+    accent: '#e11d48',
+    trail: 'rgba(244, 63, 94, 0.5)',
+  },
+  aurora: {
+    id: 'aurora',
+    name: 'Aurora Boreal',
+    desc: 'Destello polar esmeralda-cian',
+    cost: 42,
+    currency: 'crystals',
+    primary: '#2dd4bf',
+    secondary: '#f0fdfa',
+    accent: '#818cf8',
+    trail: 'rgba(45, 212, 191, 0.5)',
+  },
 };
+
+export interface RelicDefinition {
+  id: RelicId;
+  name: string;
+  desc: string;
+  cost: number;
+  currency: 'coins' | 'crystals';
+  color: string;
+}
+
+export const RELIC_ORDER: RelicId[] = [
+  'cryo_fang',
+  'solar_dynamo',
+  'prism_lens',
+  'phoenix_seal',
+  'gold_magnet',
+  'turbo_gear',
+  'synergy_charm',
+  'void_shard',
+];
+
+export const RELIC_DEFS: Record<RelicId, RelicDefinition> = {
+  cryo_fang: {
+    id: 'cryo_fang',
+    name: 'Colmillo Crio',
+    desc: '+30% daño contra enemigos ralentizados o congelados',
+    cost: 320,
+    currency: 'coins',
+    color: '#67e8f9',
+  },
+  solar_dynamo: {
+    id: 'solar_dynamo',
+    name: 'Dínamo Solar',
+    desc: 'Carga Sobrecarga Shuttle +35% más rápido',
+    cost: 420,
+    currency: 'coins',
+    color: '#fb923c',
+  },
+  prism_lens: {
+    id: 'prism_lens',
+    name: 'Lente Prisma',
+    desc: '+8% prob. crítico y +0.25× daño crítico',
+    cost: 10,
+    currency: 'crystals',
+    color: '#e879f9',
+  },
+  phoenix_seal: {
+    id: 'phoenix_seal',
+    name: 'Sello del Fénix',
+    desc: 'Revive 1 vez por partida con escudo y onda expansiva',
+    cost: 18,
+    currency: 'crystals',
+    color: '#fb7185',
+  },
+  gold_magnet: {
+    id: 'gold_magnet',
+    name: 'Imán Dorado',
+    desc: '+25% monedas y atracción automática extra',
+    cost: 360,
+    currency: 'coins',
+    color: '#facc15',
+  },
+  turbo_gear: {
+    id: 'turbo_gear',
+    name: 'Engranaje Turbo',
+    desc: '+22% velocidad de giro de todos los anillos',
+    cost: 520,
+    currency: 'coins',
+    color: '#34d399',
+  },
+  synergy_charm: {
+    id: 'synergy_charm',
+    name: 'Amuleto Sinergia',
+    desc: '+35% daño en combos de habilidades y ventana 4.2s',
+    cost: 14,
+    currency: 'crystals',
+    color: '#38bdf8',
+  },
+  void_shard: {
+    id: 'void_shard',
+    name: 'Fragmento Vacío',
+    desc: '-18% enfriamiento de habilidades y Dash táctico',
+    cost: 22,
+    currency: 'crystals',
+    color: '#a78bfa',
+  },
+};
+
+export interface AchievementDef {
+  id: AchievementId;
+  name: string;
+  desc: string;
+  rewardCoins: number;
+  rewardCrystals: number;
+}
+
+export const ACHIEVEMENT_DEFS: AchievementDef[] = [
+  { id: 'first_blood', name: 'Primer Corte', desc: 'Elimina tu primer enemigo', rewardCoins: 50, rewardCrystals: 1 },
+  { id: 'slayer_100', name: 'Cosechador', desc: 'Acumula 100 enemigos derrotados', rewardCoins: 180, rewardCrystals: 2 },
+  { id: 'slayer_500', name: 'Leyenda Shuttle', desc: 'Acumula 500 enemigos derrotados', rewardCoins: 450, rewardCrystals: 5 },
+  { id: 'boss_hunter', name: 'Cazajefes', desc: 'Derrota a tu primer jefe', rewardCoins: 160, rewardCrystals: 2 },
+  { id: 'boss_master', name: 'Azote de Titanes', desc: 'Derrota 10 jefes en total', rewardCoins: 520, rewardCrystals: 6 },
+  { id: 'synergy_spark', name: 'Alquimista', desc: 'Activa 3 sinergias de habilidad', rewardCoins: 180, rewardCrystals: 2 },
+  { id: 'shuttle_burst', name: 'Sobrecarga Total', desc: 'Usa Sobrecarga Shuttle 3 veces', rewardCoins: 220, rewardCrystals: 3 },
+  { id: 'ring_architect', name: 'Arquitecto Orbital', desc: 'Desbloquea los 3 anillos', rewardCoins: 300, rewardCrystals: 4 },
+  { id: 'streak_25', name: 'Imparable', desc: 'Consigue una racha de 25 bajas', rewardCoins: 240, rewardCrystals: 3 },
+  { id: 'collector_skins', name: 'Coleccionista', desc: 'Desbloquea 3 skins de núcleo', rewardCoins: 250, rewardCrystals: 3 },
+  { id: 'relic_seeker', name: 'Buscador de Reliquias', desc: 'Desbloquea 2 reliquias Shuttle', rewardCoins: 260, rewardCrystals: 4 },
+  { id: 'shuttle_clear', name: 'Maestro Pesadilla', desc: 'Supera una fase en Pesadilla', rewardCoins: 400, rewardCrystals: 5 },
+];
+
+export interface BestiaryEntry {
+  type: EnemyType;
+  name: string;
+  role: string;
+  tip: string;
+  color: string;
+}
+
+export const BESTIARY_ENTRIES: BestiaryEntry[] = [
+  { type: 'basic', name: 'Bloque Base', role: 'Infantería', tip: 'Ideal para cargar racha y Sobrecarga.', color: '#38bdf8' },
+  { type: 'armored', name: 'Acorazado', role: 'Tanque', tip: 'Fuego, Cristal y Plasma atraviesan su blindaje.', color: '#60a5fa' },
+  { type: 'sprinter', name: 'Velocista', role: 'Asalto', tip: 'Usa Hielo o Dash para frenar su embestida.', color: '#fb7185' },
+  { type: 'explosive', name: 'Detonador', role: 'Volátil', tip: 'Mátalo lejos para dañar a otros enemigos.', color: '#fb923c' },
+  { type: 'splitter', name: 'Divisor', role: 'Enjambre', tip: 'Pulso o Vórtice limpian sus crías rápido.', color: '#34d399' },
+  { type: 'ghost', name: 'Espectro', role: 'Fase', tip: 'Alterna invisibilidad; usa áreas y rayos.', color: '#c084fc' },
+  { type: 'shielder', name: 'Escudado', role: 'Defensor', tip: 'Sierra y Plasma rompen su escudo frontal.', color: '#38bdf8' },
+  { type: 'sniper', name: 'Francotirador', role: 'Distancia', tip: 'Esquiva su línea láser roja con Dash.', color: '#facc15' },
+  { type: 'healer', name: 'Médico', role: 'Soporte', tip: 'Cura aliados cercanos: elimínalo primero.', color: '#4ade80' },
+  { type: 'parasite', name: 'Parásito', role: 'Saboteador', tip: 'Si se adhiere frena tus anillos; usa Pulso.', color: '#e879f9' },
+  { type: 'boss', name: 'Jefes Shuttle', role: 'Amenaza', tip: '7 patrones únicos con fase 2 furiosa.', color: '#f43f5e' },
+];
 
 export interface SkillDefinition {
   id: SkillId;
@@ -232,7 +646,6 @@ export interface SkillDefinition {
 
 export const SKILL_ORDER: SkillId[] = ['pulse', 'overdrive', 'storm', 'vault'];
 
-// Strictly fixed base cooldowns matching specification: 1s, 5s, 9s, 10s
 export const SKILL_DEFS: Record<SkillId, SkillDefinition> = {
   pulse: {
     id: 'pulse',
@@ -244,7 +657,7 @@ export const SKILL_DEFS: Record<SkillId, SkillDefinition> = {
     accent: '#38bdf8',
     bgActive: 'rgba(14, 165, 233, 0.25)',
     border: '#38bdf8',
-    desc: 'Onda expansiva de corte veloz desde el núcleo',
+    desc: 'Onda expansiva que corta y despega parásitos',
   },
   overdrive: {
     id: 'overdrive',
@@ -336,6 +749,9 @@ export const MODIFIER_DEFS: Record<ModifierId, ModifierDefinition> = {
   frenzy: { id: 'frenzy', name: 'Frenesí', short: 'FRENESÍ', color: '#fb7185', desc: '+30% velocidad general y +45% botín' },
   magnetic_field: { id: 'magnetic_field', name: 'Campo Magnético', short: 'IMÁN', color: '#a78bfa', desc: 'Atrae monedas y desvía enemigos' },
   reverse_gravity: { id: 'reverse_gravity', name: 'Gravedad Invertida', short: 'GRAV-', color: '#34d399', desc: 'Trayectorias espirales invertidas' },
+  total_eclipse: { id: 'total_eclipse', name: 'Eclipse Total', short: 'ECLIPSE', color: '#c084fc', desc: 'Penumbra intensa y doble probabilidad de cristales' },
+  overheat: { id: 'overheat', name: 'Sobrecalentamiento', short: 'CALOR', color: '#fb923c', desc: 'Enemigos rápidos que estallan en fuego al morir' },
+  blitz: { id: 'blitz', name: 'Invasión Relámpago', short: 'BLITZ', color: '#22d3ee', desc: 'Más velocistas y drops triples de monedas' },
 };
 
 export const MODIFIER_ROTATION: ModifierId[] = [
@@ -345,6 +761,9 @@ export const MODIFIER_ROTATION: ModifierId[] = [
   'magnetic_field',
   'tactical_fog',
   'reverse_gravity',
+  'total_eclipse',
+  'overheat',
+  'blitz',
 ];
 
 export interface PermNodeDef {
@@ -362,7 +781,7 @@ export const PERM_NODES: PermNodeDef[] = [
   {
     id: 'core_power',
     name: 'Poder de Habilidades',
-    desc: 'Daño extra de Pulso, Tormenta y Bóveda',
+    desc: 'Daño extra de Pulso, Tormenta, Bóveda y Shuttle',
     maxLevel: 15,
     baseCost: 55,
     costStep: 38,
@@ -442,7 +861,7 @@ export const PERM_NODES: PermNodeDef[] = [
   {
     id: 'elemental_mastery',
     name: 'Maestría Elemental',
-    desc: 'Intensifica hielo, quemadura, rayos y sierra',
+    desc: 'Intensifica hielo, quemadura, rayos, vórtice y sierra',
     maxLevel: 12,
     baseCost: 4,
     costStep: 4,
@@ -473,7 +892,7 @@ export function getPermNodeCost(node: PermNodeDef, currentLevel: number): number
   return Math.round((node.baseCost + currentLevel * node.costStep) * LEVEL_COST_MULT);
 }
 
-export function getRunUpgradeCost(kind: keyof SaveData['settings'] | string, level: number): number {
+export function getRunUpgradeCost(kind: string, level: number): number {
   const baseMap: Record<string, number> = {
     damage: 25,
     speed: 30,
@@ -487,9 +906,10 @@ export function getRunUpgradeCost(kind: keyof SaveData['settings'] | string, lev
 }
 
 export const MODE_LABELS: Record<GameMode, { name: string; desc: string }> = {
-  campaign: { name: 'Campaña', desc: '15 fases con jefes cada 3 fases' },
+  campaign: { name: 'Campaña', desc: '20 fases con jefes y 4 mundos Shuttle' },
   infinite: { name: 'Infinito', desc: 'Supervivencia continua sin fases ni límite' },
-  bossrush: { name: 'Boss Rush', desc: 'Jefes continuos · -55% monedas, +cristales' },
+  bossrush: { name: 'Boss Rush', desc: '7 jefes continuos · -55% oro, +cristales' },
+  daily: { name: 'Diario', desc: 'Reto offline del día con gran recompensa' },
 };
 
 export const BOSS_NAMES = [
@@ -498,6 +918,8 @@ export const BOSS_NAMES = [
   'Arconte Voltaico',
   'Leviatán Orbital',
   'Soberano Prisma',
+  'Emperador de Magma',
+  'Oráculo del Eclipse',
 ];
 
 export const DEFAULT_RINGS: [RingConfig, RingConfig, RingConfig] = [
@@ -506,7 +928,81 @@ export const DEFAULT_RINGS: [RingConfig, RingConfig, RingConfig] = [
   { enabled: false, direction: 'cw', bladeType: 'saw', count: 2, radiusScale: 1 },
 ];
 
+export function getTodayKey(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function createDailyMissions(dateKey: string): DailyMissionState[] {
+  let seed = 0;
+  for (let i = 0; i < dateKey.length; i++) {
+    seed = (seed * 31 + dateKey.charCodeAt(i)) >>> 0;
+  }
+  const killTarget = 45 + (seed % 3) * 15;
+  const critTarget = 18 + (seed % 3) * 8;
+  return [
+    {
+      id: `kills_${dateKey}`,
+      label: `Elimina ${killTarget} enemigos`,
+      metric: 'kills',
+      target: killTarget,
+      progress: 0,
+      rewardCoins: 110,
+      rewardCrystals: 1,
+      claimed: false,
+    },
+    {
+      id: `synergy_${dateKey}`,
+      label: seed % 2 === 0 ? 'Activa 2 sinergias de habilidad' : 'Usa 2 veces Sobrecarga Shuttle',
+      metric: seed % 2 === 0 ? 'synergies' : 'shuttle',
+      target: 2,
+      progress: 0,
+      rewardCoins: 130,
+      rewardCrystals: 2,
+      claimed: false,
+    },
+    {
+      id: `crits_${dateKey}`,
+      label: `Consigue ${critTarget} golpes críticos`,
+      metric: 'crits',
+      target: critTarget,
+      progress: 0,
+      rewardCoins: 95,
+      rewardCrystals: 1,
+      claimed: false,
+    },
+  ];
+}
+
+export function getDailyStreakReward(day: number): { coins: number; crystals: number } {
+  const idx = ((Math.max(1, day) - 1) % 7) + 1;
+  return {
+    coins: 50 + idx * 35,
+    crystals: idx >= 7 ? 5 : idx >= 4 ? 2 : 1,
+  };
+}
+
+export function createEmptyEnemyKills(): Record<EnemyType, number> {
+  return {
+    basic: 0,
+    armored: 0,
+    sprinter: 0,
+    explosive: 0,
+    splitter: 0,
+    ghost: 0,
+    shielder: 0,
+    sniper: 0,
+    healer: 0,
+    parasite: 0,
+    boss: 0,
+  };
+}
+
 export function createDefaultSave(): SaveData {
+  const today = getTodayKey();
   const cloneRings = (rings: [RingConfig, RingConfig, RingConfig]): [RingConfig, RingConfig, RingConfig] => [
     { ...rings[0] },
     { ...rings[1] },
@@ -524,11 +1020,21 @@ export function createDefaultSave(): SaveData {
       electric: 1,
       saw: 1,
       orbit: 1,
+      vortex: 1,
+      crystal: 1,
+      plasma: 1,
     },
     rings: cloneRings(DEFAULT_RINGS),
     rotationMode: 'counter',
+    selectedWorld: 'cryo',
+    difficulty: 'normal',
     selectedSkin: 'glacier',
     unlockedSkins: ['glacier'],
+    unlockedRelics: [],
+    equippedRelics: [],
+    unlockedAchievements: [],
+    claimedAchievements: [],
+    enemyKillsByType: createEmptyEnemyKills(),
     tree: {
       core_power: 0,
       blade_speed: 0,
@@ -543,12 +1049,12 @@ export function createDefaultSave(): SaveData {
     presets: [
       {
         id: 0,
-        name: 'Glaciar',
+        name: 'Térmico',
         coreSkin: 'glacier',
         rotationMode: 'counter',
         rings: [
-          { enabled: true, direction: 'cw', bladeType: 'steel', count: 3, radiusScale: 1 },
-          { enabled: true, direction: 'ccw', bladeType: 'ice', count: 2, radiusScale: 1 },
+          { enabled: true, direction: 'cw', bladeType: 'ice', count: 3, radiusScale: 1 },
+          { enabled: true, direction: 'ccw', bladeType: 'fire', count: 2, radiusScale: 1 },
           { enabled: false, direction: 'cw', bladeType: 'orbit', count: 2, radiusScale: 1 },
         ],
       },
@@ -559,34 +1065,47 @@ export function createDefaultSave(): SaveData {
         rotationMode: 'cw',
         rings: [
           { enabled: true, direction: 'cw', bladeType: 'saw', count: 3, radiusScale: 1 },
-          { enabled: true, direction: 'cw', bladeType: 'fire', count: 3, radiusScale: 1 },
-          { enabled: false, direction: 'ccw', bladeType: 'electric', count: 2, radiusScale: 1 },
+          { enabled: true, direction: 'cw', bladeType: 'plasma', count: 3, radiusScale: 1 },
+          { enabled: false, direction: 'ccw', bladeType: 'crystal', count: 2, radiusScale: 1 },
         ],
       },
       {
         id: 2,
-        name: 'Tormenta',
+        name: 'Shuttle',
         coreSkin: 'volt',
         rotationMode: 'counter',
         rings: [
           { enabled: true, direction: 'cw', bladeType: 'electric', count: 3, radiusScale: 1 },
-          { enabled: true, direction: 'ccw', bladeType: 'orbit', count: 2, radiusScale: 1 },
+          { enabled: true, direction: 'ccw', bladeType: 'vortex', count: 2, radiusScale: 1 },
           { enabled: true, direction: 'cw', bladeType: 'ice', count: 2, radiusScale: 1 },
         ],
       },
     ],
-    bestStage: { campaign: 1, infinite: 1, bossrush: 1 },
-    lastStage: { campaign: 1, infinite: 1, bossrush: 1 },
-    bestScore: { campaign: 0, infinite: 0, bossrush: 0 },
+    bestStage: { campaign: 1, infinite: 1, bossrush: 1, daily: 1 },
+    lastStage: { campaign: 1, infinite: 1, bossrush: 1, daily: 1 },
+    bestScore: { campaign: 0, infinite: 0, bossrush: 0, daily: 0 },
     bestStreak: 0,
+    totalRuns: 0,
     totalKills: 0,
     totalBosses: 0,
+    totalDamage: 0,
+    totalTimeSec: 0,
+    totalSynergies: 0,
+    totalShuttleBursts: 0,
     totalUpgradesPurchased: 0,
+    daily: {
+      dateKey: today,
+      completedChallenge: false,
+      streakDays: 0,
+      lastClaimDate: '',
+      missions: createDailyMissions(today),
+    },
     settings: {
       muted: false,
       vibration: true,
       trails: true,
       speed: 1,
+      graphics: 'standard',
     },
   };
 }

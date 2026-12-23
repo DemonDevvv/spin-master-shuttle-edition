@@ -1,8 +1,23 @@
 export type GamePhase = 'title' | 'playing' | 'paused' | 'stage_clear' | 'gameover' | 'victory';
 
-export type GameMode = 'campaign' | 'infinite' | 'bossrush';
+export type GameMode = 'campaign' | 'infinite' | 'bossrush' | 'daily';
 
-export type BladeType = 'steel' | 'ice' | 'fire' | 'electric' | 'saw' | 'orbit';
+export type WorldId = 'cryo' | 'magma' | 'volt' | 'eclipse';
+
+export type DifficultyId = 'relax' | 'normal' | 'shuttle';
+
+export type GraphicsQuality = 'low' | 'standard' | 'ultra';
+
+export type BladeType =
+  | 'steel'
+  | 'ice'
+  | 'fire'
+  | 'electric'
+  | 'saw'
+  | 'orbit'
+  | 'vortex'
+  | 'crystal'
+  | 'plasma';
 
 export type RingDirection = 'cw' | 'ccw';
 
@@ -10,11 +25,109 @@ export type SkillId = 'pulse' | 'overdrive' | 'storm' | 'vault';
 
 export type SynergyId = 'tornado' | 'nova' | 'fracture';
 
-export type EnemyType = 'basic' | 'armored' | 'sprinter' | 'explosive' | 'splitter' | 'ghost' | 'boss';
+export type RingSynergyId = 'thermal_shock' | 'superconductor' | 'solar_storm' | 'quantum_rift';
 
-export type ModifierId = 'none' | 'coin_rain' | 'tactical_fog' | 'frenzy' | 'magnetic_field' | 'reverse_gravity';
+export type EnemyType =
+  | 'basic'
+  | 'armored'
+  | 'sprinter'
+  | 'explosive'
+  | 'splitter'
+  | 'ghost'
+  | 'shielder'
+  | 'sniper'
+  | 'healer'
+  | 'parasite'
+  | 'boss';
 
-export type CoreSkinId = 'glacier' | 'solar' | 'volt' | 'void' | 'jade' | 'prism';
+export type ModifierId =
+  | 'none'
+  | 'coin_rain'
+  | 'tactical_fog'
+  | 'frenzy'
+  | 'magnetic_field'
+  | 'reverse_gravity'
+  | 'total_eclipse'
+  | 'overheat'
+  | 'blitz';
+
+export type CoreSkinId =
+  | 'glacier'
+  | 'solar'
+  | 'volt'
+  | 'void'
+  | 'jade'
+  | 'prism'
+  | 'obsidian'
+  | 'aurora';
+
+export type RelicId =
+  | 'cryo_fang'
+  | 'solar_dynamo'
+  | 'prism_lens'
+  | 'phoenix_seal'
+  | 'gold_magnet'
+  | 'turbo_gear'
+  | 'synergy_charm'
+  | 'void_shard';
+
+export type PickupType =
+  | 'nutrient'
+  | 'medkit'
+  | 'magnet'
+  | 'chrono'
+  | 'fury'
+  | 'haste'
+  | 'midas'
+  | 'crit_core'
+  | 'aegis'
+  | 'nuke';
+
+export interface ActivePowerUps {
+  fury: number;
+  haste: number;
+  midas: number;
+  crit_core: number;
+  aegis: number;
+  chrono: number;
+}
+
+export type HazardType = 'ice_portal' | 'fire_rift' | 'tesla_coil';
+
+export type AchievementId =
+  | 'first_blood'
+  | 'slayer_100'
+  | 'slayer_500'
+  | 'boss_hunter'
+  | 'boss_master'
+  | 'synergy_spark'
+  | 'shuttle_burst'
+  | 'ring_architect'
+  | 'streak_25'
+  | 'collector_skins'
+  | 'relic_seeker'
+  | 'shuttle_clear';
+
+export type DailyMissionMetric = 'kills' | 'synergies' | 'shuttle' | 'crits' | 'bosses';
+
+export interface DailyMissionState {
+  id: string;
+  label: string;
+  metric: DailyMissionMetric;
+  target: number;
+  progress: number;
+  rewardCoins: number;
+  rewardCrystals: number;
+  claimed: boolean;
+}
+
+export interface DailyProgress {
+  dateKey: string;
+  completedChallenge: boolean;
+  streakDays: number;
+  lastClaimDate: string;
+  missions: DailyMissionState[];
+}
 
 export interface RingConfig {
   enabled: boolean;
@@ -63,22 +176,36 @@ export interface SaveData {
   bladeLevels: Record<BladeType, number>;
   rings: [RingConfig, RingConfig, RingConfig];
   rotationMode: 'cw' | 'ccw' | 'counter';
+  selectedWorld: WorldId;
+  difficulty: DifficultyId;
   selectedSkin: CoreSkinId;
   unlockedSkins: CoreSkinId[];
+  unlockedRelics: RelicId[];
+  equippedRelics: RelicId[];
+  unlockedAchievements: AchievementId[];
+  claimedAchievements: AchievementId[];
+  enemyKillsByType: Record<EnemyType, number>;
   tree: PermanentTreeState;
   presets: [BuildPreset, BuildPreset, BuildPreset];
   bestStage: Record<GameMode, number>;
   lastStage: Record<GameMode, number>;
   bestScore: Record<GameMode, number>;
   bestStreak: number;
+  totalRuns: number;
   totalKills: number;
   totalBosses: number;
+  totalDamage: number;
+  totalTimeSec: number;
+  totalSynergies: number;
+  totalShuttleBursts: number;
   totalUpgradesPurchased: number;
+  daily: DailyProgress;
   settings: {
     muted: boolean;
     vibration: boolean;
     trails: boolean;
     speed: 1 | 1.5 | 2;
+    graphics: GraphicsQuality;
   };
 }
 
@@ -106,6 +233,7 @@ export interface BossHudState {
   maxHp: number;
   stage: number;
   phase: number;
+  kind: number;
 }
 
 export interface BannerEvent {
@@ -124,6 +252,7 @@ export interface RunStats {
   bestStreak: number;
   currentStreak: number;
   synergiesTriggered: number;
+  shuttleBurstsUsed: number;
   coinsEarned: number;
   crystalsEarned: number;
   elapsedTime: number;
@@ -136,13 +265,24 @@ export interface RunStats {
 export interface HudSnapshot {
   phase: GamePhase;
   mode: GameMode;
+  world: WorldId;
+  difficulty: DifficultyId;
   stage: number;
-  progress: number; // 0..1
+  maxCampaignStages: number;
+  progress: number;
   killsInStage: number;
   killsTarget: number;
   hp: number;
   maxHp: number;
   shieldHp: number;
+  shuttleCharge: number; // 0..100
+  shuttleActiveLeft: number;
+  dashCooldownLeft: number;
+  dashCooldownTotal: number;
+  chronoLeft: number;
+  powerUps: ActivePowerUps;
+  stageDifficultyPct: number;
+  parasiteAttached: boolean;
   multiplier: number;
   streak: number;
   coins: number;
@@ -152,7 +292,9 @@ export interface HudSnapshot {
   muted: boolean;
   vibration: boolean;
   trails: boolean;
+  graphics: GraphicsQuality;
   modifier: ModifierId;
+  activeRingSynergies: RingSynergyId[];
   boss: BossHudState | null;
   skills: Record<SkillId, SkillHudState>;
   synergyWindowLeft: number;
@@ -166,17 +308,35 @@ export interface HudSnapshot {
   rotationMode: 'cw' | 'ccw' | 'counter';
   selectedSkin: CoreSkinId;
   unlockedSkins: CoreSkinId[];
+  unlockedRelics: RelicId[];
+  equippedRelics: RelicId[];
+  unlockedAchievements: AchievementId[];
+  claimedAchievements: AchievementId[];
+  enemyKillsByType: Record<EnemyType, number>;
   tree: PermanentTreeState;
   presets: [BuildPreset, BuildPreset, BuildPreset];
   bestStage: Record<GameMode, number>;
   lastStage: Record<GameMode, number>;
   bestScore: Record<GameMode, number>;
+  lifetime: {
+    bestStreak: number;
+    totalRuns: number;
+    totalKills: number;
+    totalBosses: number;
+    totalDamage: number;
+    totalTimeSec: number;
+    totalSynergies: number;
+    totalShuttleBursts: number;
+  };
+  daily: DailyProgress;
   continueCost: number;
   totalUpgrades: number;
   bonusHeartsFromUpgrades: number;
   upgradesPerHeart: number;
   regenInterval: number;
   regenTimer: number;
+  phoenixAvailable: boolean;
+  unclaimedCount: number;
 }
 
 export interface EnemyEntity {
@@ -202,16 +362,55 @@ export interface EnemyEntity {
   freezeTimer: number;
   ghostTimer: number;
   ghostAlpha: number;
+  shieldHp: number;
+  maxShieldHp: number;
+  actionTimer: number;
+  telegraphTimer: number;
+  aimAngle: number;
+  attachedToCore: boolean;
   isSplitChild: boolean;
+  bossKind: number;
   bossPhase: number;
   bossActionTimer: number;
   bossTelegraphTimer: number;
-  bossTelegraphType: 'none' | 'slam' | 'dash' | 'summon' | 'barrage';
+  bossTelegraphType: 'none' | 'slam' | 'dash' | 'summon' | 'barrage' | 'meteor' | 'spiral';
   bossDashAngle: number;
   bossDashingTimer: number;
   lastBladeHitMap: Record<string, number>;
   squash: number;
   wobbleSeed: number;
+}
+
+export interface PickupEntity {
+  active: boolean;
+  type: PickupType;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  bobPhase: number;
+}
+
+export interface ArenaHazard {
+  active: boolean;
+  type: HazardType;
+  x: number;
+  y: number;
+  radius: number;
+  life: number;
+  maxLife: number;
+  tickAccum: number;
+}
+
+export interface MeteorStrike {
+  active: boolean;
+  x: number;
+  y: number;
+  radius: number;
+  timer: number;
+  duration: number;
+  damage: number;
 }
 
 export interface EnemyProjectile {
@@ -306,6 +505,6 @@ export interface ShockwaveRing {
   life: number;
   maxLife: number;
   damage: number;
-  kind: 'visual' | 'pulse' | 'explosion' | 'nova' | 'fracture';
+  kind: 'visual' | 'pulse' | 'explosion' | 'nova' | 'fracture' | 'heal' | 'shuttle';
   hitIds: number[];
 }

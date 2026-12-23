@@ -1,4 +1,17 @@
-import { CoinDrop, EnemyProjectile, FloatingNumber, LightningArc, Particle, PhantomBlade, ShockwaveRing } from './types';
+import {
+  ArenaHazard,
+  CoinDrop,
+  EnemyProjectile,
+  FloatingNumber,
+  HazardType,
+  LightningArc,
+  MeteorStrike,
+  Particle,
+  PhantomBlade,
+  PickupEntity,
+  PickupType,
+  ShockwaveRing,
+} from './types';
 
 export class ObjectPools {
   particles: Particle[] = [];
@@ -8,9 +21,12 @@ export class ObjectPools {
   waves: ShockwaveRing[] = [];
   projectiles: EnemyProjectile[] = [];
   phantoms: PhantomBlade[] = [];
+  pickups: PickupEntity[] = [];
+  hazards: ArenaHazard[] = [];
+  meteors: MeteorStrike[] = [];
 
   constructor() {
-    for (let i = 0; i < 240; i++) {
+    for (let i = 0; i < 280; i++) {
       this.particles.push({
         active: false,
         x: 0,
@@ -27,7 +43,7 @@ export class ObjectPools {
         spin: 0,
       });
     }
-    for (let i = 0; i < 110; i++) {
+    for (let i = 0; i < 120; i++) {
       this.coins.push({
         active: false,
         x: 0,
@@ -41,7 +57,7 @@ export class ObjectPools {
         bobPhase: 0,
       });
     }
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 100; i++) {
       this.texts.push({
         active: false,
         x: 0,
@@ -55,7 +71,7 @@ export class ObjectPools {
         isCrit: false,
       });
     }
-    for (let i = 0; i < 32; i++) {
+    for (let i = 0; i < 40; i++) {
       this.arcs.push({
         active: false,
         x1: 0,
@@ -67,7 +83,7 @@ export class ObjectPools {
         maxLife: 0.14,
       });
     }
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 28; i++) {
       this.waves.push({
         active: false,
         x: 0,
@@ -83,7 +99,7 @@ export class ObjectPools {
         hitIds: [],
       });
     }
-    for (let i = 0; i < 64; i++) {
+    for (let i = 0; i < 80; i++) {
       this.projectiles.push({
         active: false,
         x: 0,
@@ -97,7 +113,7 @@ export class ObjectPools {
         maxLife: 4,
       });
     }
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 72; i++) {
       this.phantoms.push({
         active: false,
         x: 0,
@@ -111,6 +127,41 @@ export class ObjectPools {
         life: 0,
         pierce: 3,
         hitIds: [],
+      });
+    }
+    for (let i = 0; i < 16; i++) {
+      this.pickups.push({
+        active: false,
+        type: 'nutrient',
+        x: 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        life: 0,
+        bobPhase: 0,
+      });
+    }
+    for (let i = 0; i < 6; i++) {
+      this.hazards.push({
+        active: false,
+        type: 'ice_portal',
+        x: 0,
+        y: 0,
+        radius: 42,
+        life: 0,
+        maxLife: 10,
+        tickAccum: 0,
+      });
+    }
+    for (let i = 0; i < 16; i++) {
+      this.meteors.push({
+        active: false,
+        x: 0,
+        y: 0,
+        radius: 48,
+        timer: 0,
+        duration: 1.1,
+        damage: 1,
       });
     }
   }
@@ -129,6 +180,9 @@ export class ObjectPools {
       ph.active = false;
       ph.hitIds.length = 0;
     }
+    for (const pk of this.pickups) pk.active = false;
+    for (const h of this.hazards) h.active = false;
+    for (const m of this.meteors) m.active = false;
   }
 
   spawnParticle(
@@ -187,6 +241,57 @@ export class ObjectPools {
         c.life = 9.5;
         c.magnetized = magnetized;
         c.bobPhase = Math.random() * Math.PI * 2;
+        return;
+      }
+    }
+  }
+
+  spawnPickup(x: number, y: number, type: PickupType): void {
+    for (let i = 0; i < this.pickups.length; i++) {
+      const p = this.pickups[i];
+      if (!p.active) {
+        const a = Math.random() * Math.PI * 2;
+        p.active = true;
+        p.type = type;
+        p.x = x;
+        p.y = y;
+        p.vx = Math.cos(a) * 32;
+        p.vy = Math.sin(a) * 32;
+        p.life = 13;
+        p.bobPhase = Math.random() * Math.PI * 2;
+        return;
+      }
+    }
+  }
+
+  spawnHazard(x: number, y: number, type: HazardType, radius = 44, duration = 11): void {
+    for (let i = 0; i < this.hazards.length; i++) {
+      const h = this.hazards[i];
+      if (!h.active) {
+        h.active = true;
+        h.type = type;
+        h.x = x;
+        h.y = y;
+        h.radius = radius;
+        h.life = duration;
+        h.maxLife = duration;
+        h.tickAccum = 0;
+        return;
+      }
+    }
+  }
+
+  spawnMeteor(x: number, y: number, radius = 50, duration = 1.05, damage = 1): void {
+    for (let i = 0; i < this.meteors.length; i++) {
+      const m = this.meteors[i];
+      if (!m.active) {
+        m.active = true;
+        m.x = x;
+        m.y = y;
+        m.radius = radius;
+        m.timer = duration;
+        m.duration = duration;
+        m.damage = damage;
         return;
       }
     }

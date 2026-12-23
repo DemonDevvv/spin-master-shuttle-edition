@@ -10,15 +10,28 @@ import {
   Sparkles,
   Volume2,
   VolumeX,
+  Wind,
   Wrench,
   Zap,
 } from 'lucide-react';
-import { MODIFIER_DEFS, resolveSynergy, SKILL_DEFS, SKILL_ORDER } from '../game/config';
+import {
+  DIFFICULTY_DEFS,
+  MODIFIER_DEFS,
+  POWERUP_HUD_DEFS,
+  POWERUP_HUD_ORDER,
+  resolveSynergy,
+  RING_SYNERGY_DEFS,
+  SKILL_DEFS,
+  SKILL_ORDER,
+  WORLD_DEFS,
+} from '../game/config';
 import { HudSnapshot, SkillId } from '../game/types';
 
 interface GameHUDProps {
   hud: HudSnapshot;
   onSkill: (id: SkillId) => void;
+  onShuttleBurst: () => void;
+  onDash: () => void;
   onOpenUpgrades: () => void;
   onToggleMute: () => void;
   onTogglePause: () => void;
@@ -35,6 +48,8 @@ function SkillIcon({ id, className, style }: { id: SkillId; className?: string; 
 export function GameHUD({
   hud,
   onSkill,
+  onShuttleBurst,
+  onDash,
   onOpenUpgrades,
   onToggleMute,
   onTogglePause,
@@ -59,21 +74,40 @@ export function GameHUD({
   }, [bouncingSkill, bounceSeq]);
 
   const modDef = MODIFIER_DEFS[hud.modifier];
+  const worldDef = WORLD_DEFS[hud.world];
+  const diffDef = DIFFICULTY_DEFS[hud.difficulty];
   const isInfinite = hud.mode === 'infinite';
+  const isDaily = hud.mode === 'daily';
   const progressPct = Math.round(Math.max(0, Math.min(1, hud.progress)) * 100);
   const mins = Math.floor(hud.stats.elapsedTime / 60);
   const secs = Math.floor(hud.stats.elapsedTime % 60);
   const clockText = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  const shuttlePct = Math.round(Math.max(0, Math.min(100, hud.shuttleCharge)));
+  const shuttleReady = shuttlePct >= 100 && hud.shuttleActiveLeft <= 0;
+  const dashOnCd = hud.dashCooldownLeft > 0.05;
+
+  const stageLabel = isInfinite
+    ? `INFINITO · ${clockText}`
+    : isDaily
+    ? 'RETO DIARIO'
+    : hud.mode === 'bossrush'
+    ? `JEFE ${hud.stage}`
+    : `STAGE ${hud.stage}/${hud.maxCampaignStages}`;
 
   return (
     <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
       {/* TOP BAR */}
       <header className="pointer-events-auto safe-top px-2.5 pt-2 pb-1.5 bg-gradient-to-b from-[#040a18]/95 via-[#061126]/88 to-transparent">
         <div className="flex items-center justify-between gap-2">
-          {/* Left: STAGE or INFINITO + Multiplier */}
-          <div className="flex items-baseline gap-2 min-w-0">
-            <span className="text-sm font-extrabold tracking-wide text-sky-300 whitespace-nowrap tabular-nums">
-              {isInfinite ? `INFINITO · ${clockText}` : `STAGE ${hud.stage}`}
+          {/* Left: Stage / Mode + World/Difficulty + Multiplier */}
+          <div className="flex items-baseline gap-1.5 min-w-0">
+            <span className="text-[13.5px] font-extrabold tracking-wide text-sky-300 whitespace-nowrap tabular-nums">
+              {stageLabel}
+            </span>
+            <span className="text-[10px] font-bold text-slate-300/80 whitespace-nowrap tabular-nums">
+              {worldDef.short}
+              {hud.difficulty !== 'normal' ? `·${diffDef.name === 'Pesadilla' ? 'PRO' : 'REL'}` : ''}
+              {hud.stageDifficultyPct > 0 ? `·+${hud.stageDifficultyPct}%` : ''}
             </span>
             {hud.multiplier > 1 && (
               <span className="text-xs font-bold text-amber-300 whitespace-nowrap tabular-nums">
@@ -82,7 +116,7 @@ export function GameHUD({
             )}
             {hud.modifier !== 'none' && (
               <span
-                className="text-[11px] font-semibold truncate"
+                className="text-[10.5px] font-semibold truncate"
                 style={{ color: modDef.color }}
                 title={modDef.desc}
               >
@@ -135,7 +169,7 @@ export function GameHUD({
           </div>
         )}
 
-        {/* Sub-row: Hearts/Lives + Shield + Coins + Crystals */}
+        {/* Sub-row: Hearts/Lives + Shield + Status + Coins + Crystals */}
         <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-1.5 min-w-0">
             <div className="flex items-center gap-0.5" aria-label={`Vidas: ${hud.hp} de ${hud.maxHp}`}>
@@ -159,14 +193,17 @@ export function GameHUD({
                 {hud.shieldHp}
               </span>
             )}
+            {hud.phoenixAvailable && (
+              <span className="text-[10px] font-bold text-rose-300 whitespace-nowrap">Fénix</span>
+            )}
             {hud.hp < hud.maxHp && (
-              <span className="text-[10.5px] font-bold text-emerald-300/90 tabular-nums">
-                +♥ {Math.ceil(Math.max(0, hud.regenInterval - hud.regenTimer))}s
+              <span className="text-[10.5px] font-bold text-emerald-300/90 tabular-nums whitespace-nowrap">
+                +♥{Math.ceil(Math.max(0, hud.regenInterval - hud.regenTimer))}s
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-3 shrink-0 tabular-nums">
+          <div className="flex items-center gap-2.5 shrink-0 tabular-nums">
             <span className="flex items-center gap-1 font-bold text-amber-300">
               <Coins className="w-3.5 h-3.5" />
               {hud.coins}
@@ -214,6 +251,8 @@ export function GameHUD({
                   ? 'rgba(251, 191, 36, 0.7)'
                   : hud.banner.tone === 'emerald'
                   ? 'rgba(52, 211, 153, 0.7)'
+                  : hud.banner.tone === 'violet'
+                  ? 'rgba(192, 132, 252, 0.7)'
                   : 'rgba(56, 189, 248, 0.7)',
             }}
           >
@@ -227,6 +266,8 @@ export function GameHUD({
                     ? '#fde68a'
                     : hud.banner.tone === 'emerald'
                     ? '#6ee7b7'
+                    : hud.banner.tone === 'violet'
+                    ? '#e9d5ff'
                     : '#7dd3fc',
               }}
             >
@@ -237,17 +278,96 @@ export function GameHUD({
         </div>
       )}
 
-      {/* BOTTOM FIXED DOCK: 4 Fixed-Size Skill Buttons + MEJORAS */}
+      {/* BOTTOM FIXED DOCK: Active Power-Ups + Utility bar + 4 Fixed-Size Skill Buttons + MEJORAS */}
       <footer className="pointer-events-auto safe-bottom px-2 pt-1.5 pb-2 bg-gradient-to-t from-[#040915]/98 via-[#061229]/92 to-transparent">
-        {/* Quiet single-line synergy combo timer hint without resizing dock */}
-        <div className="h-4 mb-1 flex items-center justify-center">
-          {hud.synergyWindowLeft > 0 && hud.lastSkillId ? (
-            <span className="text-[10px] font-bold tracking-wide text-amber-300 tabular-nums">
-              Encadena otra habilidad en {hud.synergyWindowLeft.toFixed(1)}s para activar sinergia
+        {/* Live active Power-Ups bar (renders only when at least one power-up is active) */}
+        {(() => {
+          const activePups = POWERUP_HUD_ORDER.filter((id) => (hud.powerUps?.[id] ?? 0) > 0.05);
+          if (activePups.length === 0) return null;
+          return (
+            <div className="mb-1.5 flex flex-wrap items-center justify-center gap-1">
+              {activePups.map((id) => {
+                const meta = POWERUP_HUD_DEFS[id];
+                const left = hud.powerUps[id];
+                return (
+                  <span
+                    key={id}
+                    className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9.5px] font-extrabold tracking-tight tabular-nums bg-slate-950/85"
+                    style={{ borderColor: `${meta.color}88`, color: meta.color }}
+                  >
+                    {meta.label} {left.toFixed(1)}s
+                  </span>
+                );
+              })}
+            </div>
+          );
+        })()}
+
+        {/* Compact Tactical Utility Row (Shuttle Burst + Dash) */}
+        <div className="mb-1.5 grid grid-cols-5 gap-1.5 items-center">
+          <button
+            type="button"
+            onClick={onShuttleBurst}
+            disabled={!shuttleReady}
+            aria-label="Sobrecarga Shuttle"
+            className={`relative col-span-3 h-7 rounded-lg border overflow-hidden flex items-center justify-center gap-1.5 text-[10.5px] font-extrabold tracking-wide transition-colors cursor-pointer disabled:cursor-default ${
+              hud.shuttleActiveLeft > 0
+                ? 'border-amber-300 bg-amber-400/25 text-amber-200'
+                : shuttleReady
+                ? 'border-amber-300 bg-amber-400 text-slate-950'
+                : 'border-sky-400/25 bg-[#07152c]/90 text-sky-200/80'
+            }`}
+          >
+            {hud.shuttleActiveLeft <= 0 && !shuttleReady && (
+              <div
+                className="pointer-events-none absolute inset-y-0 left-0 bg-amber-400/25 transition-all duration-150"
+                style={{ width: `${shuttlePct}%` }}
+              />
+            )}
+            <Zap className="relative w-3.5 h-3.5 shrink-0" />
+            <span className="relative whitespace-nowrap tabular-nums">
+              {hud.shuttleActiveLeft > 0
+                ? `SHUTTLE ${hud.shuttleActiveLeft.toFixed(1)}s`
+                : shuttleReady
+                ? 'ACTIVAR SHUTTLE'
+                : `SHUTTLE ${shuttlePct}%`}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onDash}
+            disabled={dashOnCd}
+            aria-label="Dash táctico"
+            className={`col-span-2 h-7 rounded-lg border flex items-center justify-center gap-1 text-[10.5px] font-extrabold whitespace-nowrap tabular-nums cursor-pointer disabled:cursor-default ${
+              dashOnCd
+                ? 'border-slate-700/80 bg-[#071225]/90 text-slate-400'
+                : 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/30'
+            }`}
+          >
+            <Wind className="w-3.5 h-3.5 shrink-0" />
+            {dashOnCd ? `DASH ${hud.dashCooldownLeft.toFixed(1)}s` : 'DASH'}
+          </button>
+        </div>
+
+        {/* Quiet single-line synergy/status hint without resizing dock */}
+        <div className="h-4 mb-1 flex items-center justify-center overflow-hidden">
+          {hud.parasiteAttached ? (
+            <span className="text-[10px] font-extrabold tracking-wide text-lime-300 whitespace-nowrap">
+              ¡Parásito adherido! Pulsa 1 (Pulso) para soltarlo
+            </span>
+          ) : hud.synergyWindowLeft > 0 && hud.lastSkillId ? (
+            <span className="text-[10px] font-bold tracking-wide text-amber-300 tabular-nums whitespace-nowrap">
+              Encadena otra habilidad en {hud.synergyWindowLeft.toFixed(1)}s para sinergia
             </span>
           ) : (
-            <span className="text-[10px] font-medium text-sky-300/60 tabular-nums">
-              {isInfinite ? `${hud.stats.kills} bajas` : `${hud.killsInStage}/${hud.killsTarget}`} · Racha {hud.streak} · {hud.stats.dps} DPS
+            <span className="text-[10px] font-medium text-sky-300/65 tabular-nums truncate">
+              {isInfinite ? `${hud.stats.kills} bajas` : `${hud.killsInStage}/${hud.killsTarget}`}
+              {' · '}Racha {hud.streak}
+              {' · '}{hud.stats.dps} DPS
+              {hud.activeRingSynergies.length > 0
+                ? ` · ${RING_SYNERGY_DEFS[hud.activeRingSynergies[0]].name}`
+                : ''}
             </span>
           )}
         </div>
@@ -281,7 +401,6 @@ export function GameHUD({
                   borderColor: synergyReady ? '#fde047' : onCd ? 'rgba(71, 85, 105, 0.65)' : def.border,
                 }}
               >
-                {/* Button foreground content — NEVER shifts size or position */}
                 <SkillIcon
                   id={id}
                   className="w-5 h-5 shrink-0"
@@ -300,7 +419,6 @@ export function GameHUD({
                   {def.cooldown}s
                 </span>
 
-                {/* Internal cooldown sweep overlay (strictly clipped inside button) */}
                 {onCd && (
                   <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[10px]">
                     <div
@@ -315,7 +433,6 @@ export function GameHUD({
                   </div>
                 )}
 
-                {/* Tiny active indicator bar inside top edge — zero layout change */}
                 {isActive && (
                   <div className="pointer-events-none absolute top-0 left-0 right-0 h-1 overflow-hidden">
                     <div
@@ -331,7 +448,6 @@ export function GameHUD({
             );
           })}
 
-          {/* 5th fixed button: MEJORAS */}
           <button
             type="button"
             onClick={onOpenUpgrades}

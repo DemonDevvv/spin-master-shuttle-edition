@@ -1,4 +1,5 @@
 import { ArrowRight, Coins, Home, Play, RotateCcw, Trophy, Wrench } from 'lucide-react';
+import { DIFFICULTY_DEFS, WORLD_DEFS } from '../game/config';
 import { HudSnapshot } from '../game/types';
 
 interface EndModalProps {
@@ -24,11 +25,12 @@ export function EndModal({
     return null;
   }
 
+  const isDaily = hud.mode === 'daily';
   const titleMap = {
     paused: 'Pausa',
-    stage_clear: `STAGE ${hud.stage} superado`,
+    stage_clear: isDaily ? 'Reto diario superado' : `STAGE ${hud.stage} superado`,
     gameover: 'Núcleo destruido',
-    victory: '¡Campaña completada!',
+    victory: isDaily ? '¡Reto diario completado!' : '¡Campaña completada!',
   };
 
   const accentMap = {
@@ -42,10 +44,13 @@ export function EndModal({
     { label: 'DPS medio', value: String(hud.stats.dps) },
     { label: 'Críticos', value: String(hud.stats.crits) },
     { label: 'Mejor racha', value: String(hud.stats.bestStreak) },
-    { label: 'Enemigos', value: String(hud.stats.kills) },
+    { label: 'Sobrecargas', value: String(hud.stats.shuttleBurstsUsed) },
     { label: 'Sinergias', value: String(hud.stats.synergiesTriggered) },
     { label: 'Oro ganado', value: String(hud.stats.coinsEarned) },
   ];
+
+  const worldDef = WORLD_DEFS[hud.world];
+  const diffDef = DIFFICULTY_DEFS[hud.difficulty];
 
   return (
     <div className="absolute inset-0 z-50 flex items-center justify-center p-4 bg-[#020612]/84 animate-fade-in-fast">
@@ -56,13 +61,15 @@ export function EndModal({
             {titleMap[hud.phase]}
           </h2>
           <p className="mt-1 text-xs text-sky-200/80 tabular-nums">
+            {worldDef.name} · {diffDef.name}
+          </p>
+          <p className="mt-0.5 text-[11px] text-sky-300/70 tabular-nums">
             {hud.mode === 'infinite'
               ? `Puntuación: ${hud.stats.score} · Récord ${hud.bestScore.infinite} pts`
               : `Puntuación: ${hud.stats.score} · Récord Stage ${hud.bestStage[hud.mode]}`}
           </p>
         </div>
 
-        {/* Crisp 2-column run statistics */}
         <div className="mt-4 grid grid-cols-3 gap-2">
           {statRows.map((s) => (
             <div key={s.label} className="rounded-xl border border-sky-400/20 bg-[#0b2042] px-2 py-2 text-center">
@@ -72,7 +79,6 @@ export function EndModal({
           ))}
         </div>
 
-        {/* Action buttons */}
         <div className="mt-4 flex flex-col gap-2">
           {hud.phase === 'paused' && (
             <button
