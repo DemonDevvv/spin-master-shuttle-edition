@@ -311,6 +311,7 @@ export class SpinMasterEngine {
   private boundKeyDown: (e: KeyboardEvent) => void;
   private boundKeyUp: (e: KeyboardEvent) => void;
   private boundBlur: () => void;
+  private boundVisibilityChange: () => void;
 
   constructor(canvas: HTMLCanvasElement, onHudUpdate: (snap: HudSnapshot) => void) {
     this.canvas = canvas;
@@ -336,6 +337,19 @@ export class SpinMasterEngine {
       this.isDragging = false;
       this.dragPointerId = null;
     };
+    this.boundVisibilityChange = () => {
+      if (document.hidden) {
+        if (this.rafId !== null) {
+          cancelAnimationFrame(this.rafId);
+          this.rafId = null;
+        }
+        this.lastTimestamp = performance.now();
+        return;
+      }
+      // Reset the clock so returning from another app never simulates a giant frame.
+      this.lastTimestamp = performance.now();
+      if (this.rafId === null) this.startLoop();
+    };
     this.canvas.addEventListener('pointerdown', this.boundPointerDown);
     this.canvas.addEventListener('pointermove', this.boundPointerMove);
     this.canvas.addEventListener('pointerup', this.boundPointerUp);
@@ -343,6 +357,7 @@ export class SpinMasterEngine {
     window.addEventListener('keydown', this.boundKeyDown);
     window.addEventListener('keyup', this.boundKeyUp);
     window.addEventListener('blur', this.boundBlur);
+    document.addEventListener('visibilitychange', this.boundVisibilityChange);
 
     this.handleResize();
     if (typeof ResizeObserver !== 'undefined') {
@@ -415,6 +430,7 @@ export class SpinMasterEngine {
     window.removeEventListener('keydown', this.boundKeyDown);
     window.removeEventListener('keyup', this.boundKeyUp);
     window.removeEventListener('blur', this.boundBlur);
+    document.removeEventListener('visibilitychange', this.boundVisibilityChange);
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
