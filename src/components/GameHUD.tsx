@@ -4,6 +4,7 @@ import {
   Clock,
   Coins,
   Crosshair,
+  Crown,
   Diamond,
   Disc,
   Flame,
@@ -12,6 +13,7 @@ import {
   Play,
   Shield,
   Sparkles,
+  Sun,
   Volume2,
   VolumeX,
   Wind,
@@ -20,6 +22,7 @@ import {
 } from 'lucide-react';
 import {
   CHAOS_EVENT_DEFS,
+  formatCompactCoins,
   MODIFIER_DEFS,
   POWERUP_HUD_DEFS,
   POWERUP_HUD_ORDER,
@@ -42,6 +45,8 @@ interface GameHUDProps {
   onTogglePause: () => void;
   onCycleSpeed: () => void;
   onToggleAutoSkills: () => void;
+  onSetRingSpread?: (spread: number) => void;
+  onToggleShowHitboxes?: () => void;
 }
 
 function SkillIcon({ id, className, style }: { id: SkillId; className?: string; style?: CSSProperties }) {
@@ -52,6 +57,8 @@ function SkillIcon({ id, className, style }: { id: SkillId; className?: string; 
   if (id === 'laser') return <Crosshair className={className} style={style} />;
   if (id === 'chrono') return <Clock className={className} style={style} />;
   if (id === 'meteor') return <Bomb className={className} style={style} />;
+  if (id === 'prismbeam') return <Sun className={className} style={style} />;
+  if (id === 'overlord') return <Crown className={className} style={style} />;
   return <Shield className={className} style={style} />;
 }
 
@@ -65,7 +72,10 @@ export function GameHUD({
   onTogglePause,
   onCycleSpeed,
   onToggleAutoSkills,
+  onSetRingSpread,
+  onToggleShowHitboxes,
 }: GameHUDProps) {
+  const [ringSliderOpen, setRingSliderOpen] = useState(false);
   const [bouncingSkill, setBouncingSkill] = useState<SkillId | null>(null);
   const [bounceSeq, setBounceSeq] = useState(0);
 
@@ -99,7 +109,9 @@ export function GameHUD({
   const dashOnCd = hud.dashCooldownLeft > 0.05;
 
   const diffShort =
-    hud.difficulty === 'omega'
+    hud.difficulty === 'impossible'
+      ? 'IMP Ω'
+      : hud.difficulty === 'omega'
       ? 'MEGA Ω'
       : hud.difficulty === 'chaos'
       ? 'CAOS'
@@ -204,6 +216,22 @@ export function GameHUD({
             >
               AUTO
             </button>
+            {onSetRingSpread && (
+              <button
+                type="button"
+                onClick={() => setRingSliderOpen(!ringSliderOpen)}
+                aria-label="Ajustar tamaño de anillos"
+                title="Ajustar tamaño de anillos (1 a 30) y calibración de hitboxes"
+                className={`h-8 px-2 rounded-md border flex items-center gap-1 text-[11px] font-bold active:scale-95 transition-all cursor-pointer tabular-nums ${
+                  ringSliderOpen
+                    ? 'border-sky-300 bg-sky-400 text-slate-950 font-black'
+                    : 'border-sky-400/35 bg-[#0b1f40]/90 text-sky-200 hover:border-sky-300'
+                }`}
+              >
+                <Disc className="w-3.5 h-3.5" />
+                <span>{hud.ringSpread <= 0.05 ? '1A' : hud.ringSpread >= 0.95 ? '30A' : `${Math.round(1 + hud.ringSpread * 29)}A`}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onCycleSpeed}
@@ -230,6 +258,70 @@ export function GameHUD({
             </button>
           </div>
         </div>
+
+        {/* Live In-Combat Ring Spread & Hitbox Calibrator */}
+        {ringSliderOpen && onSetRingSpread && (
+          <div className="mt-1.5 p-2 rounded-xl border border-sky-400/40 bg-[#06152ec0] backdrop-blur-md shadow-lg space-y-1.5 animate-fade-in-fast">
+            <div className="flex items-center justify-between text-[11px] font-extrabold text-white">
+              <span className="flex items-center gap-1 text-sky-200">
+                <Disc className="w-3.5 h-3.5 text-sky-400" />
+                Tamaño de Anillos (1 a 30)
+              </span>
+              <span className="text-amber-300 tabular-nums">
+                {hud.ringSpread <= 0.02
+                  ? '1 Anillo (Mega Compacto)'
+                  : hud.ringSpread >= 0.98
+                  ? '30 Anillos (Ultra Expandido)'
+                  : `${Math.round(1 + hud.ringSpread * 29)} Anillos (${Math.round(64 + hud.ringSpread * 206)}px)`}
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={hud.ringSpread ?? 0.35}
+              onChange={(e) => onSetRingSpread(parseFloat(e.target.value))}
+              className="w-full accent-sky-400 h-1.5 rounded-lg bg-slate-800 cursor-pointer"
+            />
+            <div className="flex items-center justify-between gap-1 pt-0.5">
+              <div className="flex gap-1">
+                {[
+                  { label: '1 Anillo', val: 0 },
+                  { label: 'Compacto', val: 0.35 },
+                  { label: 'Amplio', val: 0.65 },
+                  { label: '30 Anillos', val: 1.0 },
+                ].map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    onClick={() => onSetRingSpread(p.val)}
+                    className={`py-0.5 px-1.5 rounded text-[9px] font-bold cursor-pointer transition-colors ${
+                      Math.abs((hud.ringSpread ?? 0.35) - p.val) < 0.05
+                        ? 'bg-sky-400 text-slate-950 font-black'
+                        : 'bg-[#0f2a56] text-sky-200 border border-sky-400/20'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+              {onToggleShowHitboxes && (
+                <button
+                  type="button"
+                  onClick={onToggleShowHitboxes}
+                  className={`py-0.5 px-2 rounded text-[9px] font-bold cursor-pointer border ${
+                    hud.showHitboxes
+                      ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200 font-black'
+                      : 'border-slate-700 bg-slate-900/80 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {hud.showHitboxes ? 'Hitbox ON' : 'Ver Hitbox'}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Phase progress bar (hidden in Infinite mode unless a boss is active) */}
         {!isInfinite && (
@@ -283,7 +375,7 @@ export function GameHUD({
           <div className="flex items-center gap-2 shrink-0 tabular-nums">
             <span className="flex items-center gap-1 font-bold text-amber-300">
               <Coins className="w-3.5 h-3.5" />
-              {hud.coins}
+              {formatCompactCoins(hud.coins).replace(/g$/, '')}
             </span>
             <span className="flex items-center gap-1 font-bold text-violet-300">
               <Diamond className="w-3.5 h-3.5" />
@@ -502,8 +594,8 @@ export function GameHUD({
           )}
         </div>
 
-        {/* STRICT FIXED-SIZE 4x2 GRID: 8 active skills */}
-        <div className="grid grid-cols-4 gap-1 items-stretch">
+        {/* STRICT FIXED-SIZE 5x2 GRID: 10 active skills */}
+        <div className="grid grid-cols-5 gap-1 items-stretch">
           {SKILL_ORDER.map((id) => {
             const def = SKILL_DEFS[id];
             const st = hud.skills[id];
@@ -525,7 +617,7 @@ export function GameHUD({
                 type="button"
                 onClick={() => handleSkillPress(id)}
                 aria-label={`${def.name} (${onCd ? `enfriamiento ${cdText}s` : 'lista'})`}
-                className={`skill-btn-compact rounded-xl border-2 cursor-pointer ${isBouncing ? 'skill-btn-bounce' : ''}`}
+                className={`skill-btn-v5 rounded-xl border-2 cursor-pointer ${isBouncing ? 'skill-btn-bounce' : ''}`}
                 style={{
                   backgroundColor: isActive ? def.bgActive : 'rgba(9, 24, 50, 0.94)',
                   borderColor: synergyReady ? '#fde047' : onCd ? 'rgba(71, 85, 105, 0.65)' : def.border,
@@ -533,17 +625,17 @@ export function GameHUD({
               >
                 <SkillIcon
                   id={id}
-                  className="w-4 h-4 shrink-0"
+                  className="w-3.5 h-3.5 shrink-0"
                   style={{ color: onCd ? '#64748b' : def.accent }}
                 />
                 <span
-                  className="text-[10px] font-extrabold leading-none tracking-tight whitespace-nowrap"
+                  className="text-[9px] font-extrabold leading-none tracking-tight whitespace-nowrap truncate max-w-full px-0.5"
                   style={{ color: onCd ? '#94a3b8' : '#f1f5f9' }}
                 >
                   {def.name}
                 </span>
                 <span
-                  className="text-[8.5px] font-bold leading-none tabular-nums"
+                  className="text-[8px] font-bold leading-none tabular-nums"
                   style={{ color: synergyReady ? '#fde047' : onCd ? '#64748b' : def.accent }}
                 >
                   {def.cooldown}s

@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CardDraftModal } from './components/CardDraftModal';
 import { EndModal } from './components/EndModal';
+import { FnfSecretModal } from './components/FnfSecretModal';
 import { GameHUD } from './components/GameHUD';
 import { HowToPlayModal } from './components/HowToPlayModal';
 import { StoryCutsceneState, StoryModal } from './components/StoryModal';
@@ -28,6 +29,7 @@ export default function App() {
   const [storyCutscene, setStoryCutscene] = useState<StoryCutsceneState | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [wheelOpen, setWheelOpen] = useState(false);
+  const [fnfOpen, setFnfOpen] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<RemoteVersionInfo | null>(null);
   const [updateDismissed, setUpdateDismissed] = useState(false);
 
@@ -95,7 +97,7 @@ export default function App() {
         />
 
         {/* Title Screen over live animated crystal core */}
-        {hud && hud.phase === 'title' && !drawerOpen && !storyHubOpen && !storyCutscene && !guideOpen && !wheelOpen && (
+        {hud && hud.phase === 'title' && !drawerOpen && !storyHubOpen && !storyCutscene && !guideOpen && !wheelOpen && !fnfOpen && (
           <TitleScreen
             hud={hud}
             onSelectMode={(m) => engineRef.current?.setMode(m)}
@@ -106,6 +108,8 @@ export default function App() {
             onOpenStory={() => setStoryHubOpen(true)}
             onOpenGuide={() => setGuideOpen(true)}
             onOpenWheel={() => setWheelOpen(true)}
+            onUnlockFnf={() => engineRef.current?.unlockFnfSecret()}
+            onOpenFnf={() => setFnfOpen(true)}
             onToggleAutoSkills={() => engineRef.current?.toggleAutoSkills()}
             onOpenTab={(tab) => openUpgrades(tab)}
             onToggleMute={() => engineRef.current?.toggleMute()}
@@ -128,6 +132,8 @@ export default function App() {
             }}
             onCycleSpeed={() => engineRef.current?.cycleSpeed()}
             onToggleAutoSkills={() => engineRef.current?.toggleAutoSkills()}
+            onSetRingSpread={(s) => engineRef.current?.setRingSpread(s)}
+            onToggleShowHitboxes={() => engineRef.current?.toggleShowHitboxes()}
           />
         )}
 
@@ -171,6 +177,18 @@ export default function App() {
             hud={hud}
             onClose={() => setWheelOpen(false)}
             onSpinWheel={(useFree) => engineRef.current?.spinLuckyWheel(useFree) ?? null}
+          />
+        )}
+
+        {/* V5 Secret Friday Night Funkin' Mode */}
+        {hud && (
+          <FnfSecretModal
+            open={fnfOpen}
+            hud={hud}
+            onClose={() => setFnfOpen(false)}
+            onComplete={(res) =>
+              engineRef.current?.recordFnfReward(res.score, res.coinsEarned, res.crystalsEarned, res.essenceEarned)
+            }
           />
         )}
 
@@ -245,6 +263,8 @@ export default function App() {
             onSetLang={(lang) => engineRef.current?.setLanguage(lang)}
             onOptimizeRings={() => engineRef.current?.optimizeRings()}
             onToggleAutoSkills={() => engineRef.current?.toggleAutoSkills()}
+            onSetRingSpread={(s) => engineRef.current?.setRingSpread(s)}
+            onToggleShowHitboxes={() => engineRef.current?.toggleShowHitboxes()}
           />
         )}
       </div>

@@ -114,8 +114,32 @@ interface BladeHitPoint {
   bladeIdx: number;
   radius: number;
   reach: number;
+  thickness: number;
+  tipX: number;
+  tipY: number;
+  tailX: number;
+  tailY: number;
   dmg: number;
   key: string;
+}
+
+function distSqToSegment(px: number, py: number, x1: number, y1: number, x2: number, y2: number): number {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq < 1e-4) {
+    const d0x = px - x1;
+    const d0y = py - y1;
+    return d0x * d0x + d0y * d0y;
+  }
+  let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+  if (t < 0) t = 0;
+  else if (t > 1) t = 1;
+  const projX = x1 + t * dx;
+  const projY = y1 + t * dy;
+  const dpx = px - projX;
+  const dpy = py - projY;
+  return dpx * dpx + dpy * dpy;
 }
 
 export class SpinMasterEngine {
@@ -218,6 +242,10 @@ export class SpinMasterEngine {
     drone_nova: 1.4,
     drone_vamp: 1.2,
     drone_gold: 1.5,
+    drone_plasma: 0.8,
+    drone_sniper: 1.3,
+    drone_shield: 6.0,
+    drone_chaos: 1.1,
   };
   private lastTapTime = 0;
   // V4.0 Ultra Mega Plus state
@@ -229,8 +257,10 @@ export class SpinMasterEngine {
   private cardNovaHits = 0;
   private bloodScytheHits = 0;
   private novaStarHits = 0;
+  private novaCoreHits = 0;
   private vampFangKills = 0;
   private shieldRegenAccum = 0;
+  private neonStormAccum = 0;
   private autoSkillTimer = 0.35;
   private allyMeteors: { x: number; y: number; radius: number; timer: number; duration: number; damage: number }[] = [];
   private laserBeams: { angle: number; life: number; maxLife: number; color: string; width: number }[] = [];
@@ -250,6 +280,8 @@ export class SpinMasterEngine {
     laser: { id: 'laser', cooldownLeft: 0, cooldownTotal: 8, activeLeft: 0, activeTotal: 0.9, triggerSeq: 0 },
     chrono: { id: 'chrono', cooldownLeft: 0, cooldownTotal: 14, activeLeft: 0, activeTotal: 3.2, triggerSeq: 0 },
     meteor: { id: 'meteor', cooldownLeft: 0, cooldownTotal: 11, activeLeft: 0, activeTotal: 1.4, triggerSeq: 0 },
+    prismbeam: { id: 'prismbeam', cooldownLeft: 0, cooldownTotal: 13, activeLeft: 0, activeTotal: 1.6, triggerSeq: 0 },
+    overlord: { id: 'overlord', cooldownLeft: 0, cooldownTotal: 16, activeLeft: 0, activeTotal: 4.5, triggerSeq: 0 },
   };
   private lastSkillId: SkillId | null = null;
   private synergyWindowLeft = 0;
@@ -562,6 +594,8 @@ export class SpinMasterEngine {
     else if (e.key === '6' || e.code === 'KeyY') this.triggerSkill('laser');
     else if (e.key === '7' || e.code === 'KeyU') this.triggerSkill('chrono');
     else if (e.key === '8' || e.code === 'KeyI') this.triggerSkill('meteor');
+    else if (e.key === '9' || e.code === 'KeyO') this.triggerSkill('prismbeam');
+    else if (e.key === '0' || e.code === 'KeyL') this.triggerSkill('overlord');
     else if (e.code === 'Space') {
       e.preventDefault();
       this.triggerShuttleBurst();
@@ -724,9 +758,14 @@ export class SpinMasterEngine {
 
     if (card === 'card_aegis_shield') {
       const shGain = Math.round(3 * cardMult);
-      this.shieldHp = Math.min(8, this.shieldHp + shGain);
+      this.shieldHp = Math.min(10, this.shieldHp + shGain);
       this.hp = Math.min(this.maxHp, this.hp + 2);
       this.pools.spawnWave(this.playerX, this.playerY, 175, '#34d399', 0.4, 6, 'visual');
+    } else if (card === 'card_impossible_guard') {
+      const shGain = Math.round(4 * cardMult);
+      this.shieldHp = Math.min(10, this.shieldHp + shGain);
+      this.hp = Math.min(this.maxHp, this.hp + 3);
+      this.pools.spawnWave(this.playerX, this.playerY, 210, '#34d399', 0.45, 7, 'visual');
     } else if (card === 'card_gold_rush') {
       const bonus = Math.round(40 * cardMult);
       this.save.coins += bonus;
@@ -735,6 +774,13 @@ export class SpinMasterEngine {
     } else if (card === 'card_crystal_rain') {
       const cr = Math.max(3, Math.round(3 * cardMult));
       const es = Math.max(2, Math.round(2 * cardMult));
+      this.save.crystals += cr;
+      this.stats.crystalsEarned += cr;
+      this.save.chaosEssence = (this.save.chaosEssence || 0) + es;
+      this.stats.essenceEarned += es;
+    } else if (card === 'card_luck_overload') {
+      const cr = Math.max(4, Math.round(4 * cardMult));
+      const es = Math.max(4, Math.round(4 * cardMult));
       this.save.crystals += cr;
       this.stats.crystalsEarned += cr;
       this.save.chaosEssence = (this.save.chaosEssence || 0) + es;
@@ -1215,6 +1261,29 @@ export class SpinMasterEngine {
     }
   }
 
+  unlockFnfSecret(): void {
+    if (this.save.fnfUnlocked) return;
+    this.save.fnfUnlocked = true;
+    audio.playAchievement();
+    this.showBanner('¡SECRETO DESBLOQUEADO!', 'Modo Friday Night Funkin\' activado', 'cyan');
+    this.persist();
+    this.emitHud();
+  }
+
+  recordFnfReward(score: number, coins: number, crystals: number, essence: number): void {
+    this.save.fnfUnlocked = true;
+    if (score > (this.save.fnfBestScore || 0)) {
+      this.save.fnfBestScore = score;
+    }
+    this.save.coins += Math.max(0, coins);
+    this.save.crystals += Math.max(0, crystals);
+    this.save.chaosEssence = (this.save.chaosEssence || 0) + Math.max(0, essence);
+    this.checkAchievements();
+    this.showBanner('¡Batalla FNF Superada!', `+${coins} oro · +${crystals} ♦ · +${essence} Esencia`, 'cyan');
+    this.persist();
+    this.emitHud();
+  }
+
   private checkAchievements(): void {
     const unlock = (id: AchievementId) => {
       if (this.save.unlockedAchievements.includes(id)) return;
@@ -1266,6 +1335,21 @@ export class SpinMasterEngine {
     if (this.save.bestScore.rush >= 1500) unlock('mode_rush_master');
     if (getPilotInfo(this.save).level >= 10) unlock('pilot_legend');
     if (this.save.unlockedBlades.includes('infinity_blade')) unlock('infinity_wielder');
+    // V5 Achievements
+    if ((this.save.fnfBestScore || 0) >= 5000) unlock('fnf_master');
+    if (this.save.rings.filter((r) => r.enabled).length >= MAX_RINGS) unlock('ring_god_16');
+    if (this.skills.prismbeam.triggerSeq > 0 || this.skills.overlord.triggerSeq > 0) unlock('skill_master_10');
+    if ((this.save.totalDamage || 0) >= 10_000_000) unlock('billion_dmg');
+    if (this.save.unlockedBlades.length >= BLADE_ORDER.length) unlock('blade_god_26');
+    if (this.save.unlockedRelics.length >= 18) unlock('relic_30');
+    if (this.save.unlockedDrones.length >= 10) unlock('drone_10');
+    if (
+      this.save.unlockedBlades.includes('hyper_zenith') ||
+      (this.skills.prismbeam.triggerSeq > 0 && this.skills.overlord.triggerSeq > 0)
+    ) {
+      unlock('world_10');
+    }
+    if ((this.save.ascensions || 0) >= 2 && getPilotInfo(this.save).level >= 15) unlock('v5_legend');
   }
 
   private getPowerUpDurationMult(): number {
@@ -1307,6 +1391,12 @@ export class SpinMasterEngine {
       }
     } else if (id === 'chaos_overdrive') {
       this.addShuttleCharge(35);
+    } else if (id === 'omega_apocalypse') {
+      this.spawnAllyMeteors(8, this.getSkillPower() * 52);
+      this.fireLaserVolley(8, this.getSkillPower() * 44, '#f43f5e', 14);
+    } else if (id === 'rainbow_frenzy') {
+      this.addShuttleCharge(28);
+      this.pools.spawnWave(this.playerX, this.playerY, 280, '#22d3ee', 0.45, 9, 'visual');
     }
   }
 
@@ -1428,7 +1518,12 @@ export class SpinMasterEngine {
     this.runUpgrades = { damage: 0, speed: 0, blades: 0, crit: 0, regen: 0, greed: 0 };
     this.maxHp = this.getComputedMaxHp();
     this.hp = this.maxHp;
-    this.shieldHp = Math.min(8, (this.save.enhances.aether_aegis || 0) + (this.hasRelic('mirror_shield') ? 2 : 0));
+    this.shieldHp = Math.min(
+      10,
+      (this.save.enhances.aether_aegis || 0) +
+        (this.hasRelic('mirror_shield') ? 2 : 0) +
+        (this.hasRelic('omega_mirror') ? 2 : 0)
+    );
     this.shuttleCharge = this.hasRelic('omega_battery') ? 100 : 25;
     this.shuttleActiveLeft = 0;
     this.shuttleTickAccum = 0;
@@ -1447,8 +1542,10 @@ export class SpinMasterEngine {
     this.cardNovaHits = 0;
     this.bloodScytheHits = 0;
     this.novaStarHits = 0;
+    this.novaCoreHits = 0;
     this.vampFangKills = 0;
     this.shieldRegenAccum = 0;
+    this.neonStormAccum = 0;
     this.autoSkillTimer = 0.35;
     this.droneTimers = {
       drone_laser: 0.6,
@@ -1457,6 +1554,10 @@ export class SpinMasterEngine {
       drone_nova: 1.4,
       drone_vamp: 1.2,
       drone_gold: 1.5,
+      drone_plasma: 0.8,
+      drone_sniper: 1.3,
+      drone_shield: 6.0,
+      drone_chaos: 1.1,
     };
     this.dashCooldownLeft = 0;
     this.dashInvulnLeft = 0;
@@ -1846,6 +1947,20 @@ export class SpinMasterEngine {
     this.emitHud();
   }
 
+  setRingSpread(spread: number): void {
+    const clamped = Math.max(0, Math.min(1, spread));
+    this.save.settings.ringSpread = clamped;
+    this.persist();
+    this.emitHud();
+  }
+
+  toggleShowHitboxes(): void {
+    this.save.settings.showHitboxes = !this.save.settings.showHitboxes;
+    audio.playUiTap();
+    this.persist();
+    this.emitHud();
+  }
+
   private applyRotationMode(mode: 'cw' | 'ccw' | 'counter'): void {
     this.save.rotationMode = mode;
     for (let i = 0; i < this.save.rings.length; i++) {
@@ -1903,7 +2018,7 @@ export class SpinMasterEngine {
 
   private getComputedMaxHp(): number {
     const bonusHearts = Math.floor(this.getTotalUpgrades() / UPGRADES_PER_HEART);
-    return 5 + this.save.tree.hull_vitality + bonusHearts;
+    return 5 + this.save.tree.hull_vitality + bonusHearts + (this.hasRelic('titan_heart') ? 2 : 0);
   }
 
   private syncUpgradeHearts(prevBonus: number): void {
@@ -2097,11 +2212,31 @@ export class SpinMasterEngine {
     } else if (id === 'meteor') {
       this.spawnAllyMeteors(6, baseDmg * 2.5);
       this.shakeIntensity = Math.max(this.shakeIntensity, 6);
+    } else if (id === 'prismbeam') {
+      const rainbowColors = ['#f43f5e', '#fb923c', '#facc15', '#4ade80', '#22d3ee', '#818cf8', '#e879f9', '#f472b6'];
+      for (let k = 0; k < 8; k++) {
+        this.fireLaserVolley(1, baseDmg * 2.75, rainbowColors[k % rainbowColors.length], 16);
+      }
+      for (const en of this.enemies) {
+        if (en.shieldHp > 0) en.shieldHp = Math.max(0, en.shieldHp - baseDmg * 3);
+        en.slowTimer = Math.max(en.slowTimer, 2.5);
+      }
+      this.pools.spawnWave(this.playerX, this.playerY, 290, '#e879f9', 0.45, 9, 'visual');
+      this.shakeIntensity = Math.max(this.shakeIntensity, 8.5);
+    } else if (id === 'overlord') {
+      this.pools.spawnWave(this.playerX, this.playerY, 260, '#fde047', 0.48, 12, 'nova', baseDmg * 1.9);
+      this.pools.spawnBurst(this.playerX, this.playerY, '#fde047', 26, 220, 'shard');
+      this.corePulse = 1;
+      this.shakeIntensity = Math.max(this.shakeIntensity, 7);
     }
 
     if (this.hasRelic('nova_prism')) {
       this.fireStormVolley(4, baseDmg * 0.85, '#e879f9');
       this.pools.spawnWave(this.playerX, this.playerY, 185, '#e879f9', 0.34, 5, 'nova', baseDmg * 0.95);
+    }
+
+    if (id === 'prismbeam' || id === 'overlord') {
+      this.checkAchievements();
     }
 
     if (this.lastSkillId && this.lastSkillId !== id && this.synergyWindowLeft > 0) {
@@ -2237,6 +2372,19 @@ export class SpinMasterEngine {
         this.damageEnemy(en, Math.max(Math.round(base), pctDmg), 'ice', true, false);
       }
       this.pools.spawnBurst(this.playerX, this.playerY, '#a5f3fc', 32, 220, 'shard');
+    } else if (synergy === 'apocalypse') {
+      this.spawnAllyMeteors(12, base * 1.95);
+      this.fireLaserVolley(10, base * 1.55, '#e879f9', 16);
+      this.fireStormVolley(12, base * 0.8, '#f472b6');
+      this.pools.spawnWave(this.playerX, this.playerY, 360, '#e879f9', 0.55, 14, 'visual');
+    } else if (synergy === 'genesis') {
+      this.hp = Math.min(this.maxHp, this.hp + 1);
+      this.shieldHp = Math.min(10, this.shieldHp + 3);
+      for (const sid of SKILL_ORDER) {
+        this.skills[sid].cooldownLeft *= 0.55;
+      }
+      this.pools.spawnWave(this.playerX, this.playerY, 380, '#fde047', 0.6, 16, 'nova', base * 2.5);
+      this.pools.spawnBurst(this.playerX, this.playerY, '#fef08a', 36, 250, 'shard');
     }
   }
 
@@ -2273,16 +2421,26 @@ export class SpinMasterEngine {
     this.hazardSpawnTimer = 7;
 
     const isOmega = this.save.difficulty === 'omega';
+    const isImpossible = this.save.difficulty === 'impossible';
+    const isExtreme = isOmega || isImpossible;
     if (this.mode === 'infinite') {
       this.stage = 1;
       this.killsTarget = 0;
-      this.spawnTimer = isOmega ? 0.04 : 0.5;
+      this.spawnTimer = isImpossible ? 0.025 : isOmega ? 0.04 : 0.5;
       this.modifierSpawnAccum = 0;
       this.modifier = 'none';
       this.infiniteModTimer = 42;
       this.nextInfiniteBossKills = 38;
       this.nextInfiniteCrystalKills = 28;
-      this.showBanner('MODO INFINITO', isOmega ? 'Mega Ultra: enjambre extremo (mín. 10k HP)' : 'Sobrevive sin límite de fases', isOmega ? 'rose' : 'cyan');
+      this.showBanner(
+        'MODO INFINITO',
+        isImpossible
+          ? 'Imposible: pesadilla absoluta (mín. 450k HP)'
+          : isOmega
+          ? 'Mega Ultra: enjambre extremo (mín. 35k HP)'
+          : 'Sobrevive sin límite de fases',
+        isExtreme ? 'rose' : 'cyan'
+      );
       return;
     }
 
@@ -2292,8 +2450,8 @@ export class SpinMasterEngine {
       for (let i = 0; i < today.length; i++) seed = (seed * 31 + today.charCodeAt(i)) >>> 0;
       const mods = MODIFIER_ROTATION.filter((m) => m !== 'none');
       this.modifier = mods[seed % mods.length];
-      this.killsTarget = isOmega ? 85 : 32;
-      this.spawnTimer = isOmega ? 0.04 : 0.45;
+      this.killsTarget = isImpossible ? 120 : isOmega ? 85 : 32;
+      this.spawnTimer = isImpossible ? 0.025 : isOmega ? 0.04 : 0.45;
       this.showBanner('DESAFÍO DIARIO', `${MODIFIER_DEFS[this.modifier].name} · Vence al jefe`, 'violet');
       return;
     }
@@ -2303,7 +2461,7 @@ export class SpinMasterEngine {
       this.killsTarget = 0;
       this.rushTimeLeft = 90;
       this.rushBossKills = 20;
-      this.spawnTimer = isOmega ? 0.04 : 0.42;
+      this.spawnTimer = isImpossible ? 0.025 : isOmega ? 0.04 : 0.42;
       this.modifierSpawnAccum = 0;
       this.modifier = 'blitz';
       this.showBanner('CONTRARRELOJ 90s', 'Elimina rápido · Jefes cada 20 bajas', 'amber');
@@ -2311,10 +2469,10 @@ export class SpinMasterEngine {
     }
 
     if (this.mode === 'horde') {
-      this.killsTarget = Math.round((12 + stageNum * 4) * (isOmega ? 2.6 : 1));
+      this.killsTarget = Math.round((12 + stageNum * 4) * (isImpossible ? 3.4 : isOmega ? 2.6 : 1));
       this.save.lastStage.horde = stageNum;
       this.persist();
-      this.spawnTimer = isOmega ? 0.04 : 0.42;
+      this.spawnTimer = isImpossible ? 0.025 : isOmega ? 0.04 : 0.42;
       this.modifierSpawnAccum = 0;
       this.modifier = stageNum % 2 === 0 ? 'frenzy' : 'none';
       const isBossWave = stageNum % 5 === 0;
@@ -2330,9 +2488,13 @@ export class SpinMasterEngine {
       const ch = getStoryChapter(this.storyChapterId);
       this.stage = ch.id;
       this.save.selectedWorld = ch.world;
-      this.killsTarget = isOmega ? Math.round(ch.killsTarget * 2.4) : ch.killsTarget;
+      this.killsTarget = isImpossible
+        ? Math.round(ch.killsTarget * 3.0)
+        : isOmega
+        ? Math.round(ch.killsTarget * 2.4)
+        : ch.killsTarget;
       this.modifier = ch.modifier;
-      this.spawnTimer = isOmega ? 0.04 : 0.48;
+      this.spawnTimer = isImpossible ? 0.025 : isOmega ? 0.04 : 0.48;
       this.modifierSpawnAccum = 0;
       this.showBanner(`CAP. ${ch.id} · ${ch.title}`, ch.subtitle, ch.isBoss ? 'rose' : 'cyan');
       return;
@@ -2342,10 +2504,10 @@ export class SpinMasterEngine {
     this.killsTarget =
       this.mode === 'bossrush'
         ? 1
-        : Math.round(Math.min(68, 12 + stageNum * 1.15) * (this.mode === 'chaos' ? 1.25 : 1.1) * (isOmega ? 2.8 : 1));
+        : Math.round(Math.min(68, 12 + stageNum * 1.15) * (this.mode === 'chaos' ? 1.25 : 1.1) * (isImpossible ? 3.5 : isOmega ? 2.8 : 1));
     this.save.lastStage[this.mode] = stageNum;
     this.persist();
-    this.spawnTimer = isOmega ? 0.04 : 0.45;
+    this.spawnTimer = isImpossible ? 0.025 : isOmega ? 0.04 : 0.45;
     this.modifierSpawnAccum = 0;
 
     if (this.runUpgrades.regen > 0) {
@@ -2414,7 +2576,8 @@ export class SpinMasterEngine {
 
   private spawnEnemy(forcedType?: EnemyType, x?: number, y?: number, isSplitChild = false): void {
     const scale = this.getStageHpScale();
-    const stageSpeedStep = Math.min(this.save.difficulty === 'omega' ? 2.15 : 1.85, this.getStageDifficultyMultiplier());
+    const speedCap = this.save.difficulty === 'impossible' ? 2.45 : this.save.difficulty === 'omega' ? 2.15 : 1.85;
+    const stageSpeedStep = Math.min(speedCap, this.getStageDifficultyMultiplier());
     const diffSpeed = DIFFICULTY_DEFS[this.save.difficulty].speedMult * stageSpeedStep;
     let sx = x ?? CORE_X;
     let sy = y ?? 90;
@@ -2456,22 +2619,26 @@ export class SpinMasterEngine {
       if (r > mimicFloor && tier >= 2) {
         type = 'mimic';
       } else if (this.modifier === 'blitz') {
-        type = r > 0.55 ? 'sprinter' : r > 0.32 ? 'twin' : r > 0.16 ? 'parasite' : 'teleporter';
-      } else if (tier >= 6 && r > 0.93) type = 'colossus';
-      else if (tier >= 6 && r > 0.89) type = 'magnetar';
-      else if (tier >= 5 && r > 0.84) type = 'necro';
-      else if (tier >= 4 && r > 0.79) type = 'bomber';
-      else if (tier >= 4 && r > 0.74) type = 'teleporter';
-      else if (tier >= 5 && r > 0.69) type = 'parasite';
-      else if (tier >= 4 && r > 0.63) type = 'healer';
-      else if (tier >= 3 && r > 0.56) type = 'sniper';
-      else if (tier >= 2 && r > 0.50) type = 'twin';
-      else if (tier >= 2 && r > 0.44) type = 'shielder';
-      else if (tier >= 4 && r > 0.38) type = 'ghost';
-      else if (tier >= 3 && r > 0.31) type = 'splitter';
-      else if (tier >= 2 && r > 0.24) type = 'explosive';
-      else if (r > 0.15) type = 'sprinter';
-      else if (r > 0.08) type = 'armored';
+        type = r > 0.62 ? 'sprinter' : r > 0.42 ? 'phantom_ace' : r > 0.26 ? 'twin' : r > 0.13 ? 'void_leech' : 'teleporter';
+      } else if (tier >= 7 && r > 0.95) type = 'juggernaut';
+      else if (tier >= 6 && r > 0.92) type = 'prism_knight';
+      else if (tier >= 6 && r > 0.89) type = 'colossus';
+      else if (tier >= 6 && r > 0.85) type = 'magnetar';
+      else if (tier >= 5 && r > 0.81) type = 'phantom_ace';
+      else if (tier >= 5 && r > 0.77) type = 'void_leech';
+      else if (tier >= 5 && r > 0.73) type = 'necro';
+      else if (tier >= 4 && r > 0.68) type = 'bomber';
+      else if (tier >= 4 && r > 0.63) type = 'teleporter';
+      else if (tier >= 5 && r > 0.58) type = 'parasite';
+      else if (tier >= 4 && r > 0.52) type = 'healer';
+      else if (tier >= 3 && r > 0.46) type = 'sniper';
+      else if (tier >= 2 && r > 0.40) type = 'twin';
+      else if (tier >= 2 && r > 0.34) type = 'shielder';
+      else if (tier >= 4 && r > 0.28) type = 'ghost';
+      else if (tier >= 3 && r > 0.22) type = 'splitter';
+      else if (tier >= 2 && r > 0.16) type = 'explosive';
+      else if (r > 0.10) type = 'sprinter';
+      else if (r > 0.05) type = 'armored';
       else type = 'basic';
     }
 
@@ -2627,26 +2794,64 @@ export class SpinMasterEngine {
       base.speed = 40 * diffSpeed;
       base.actionTimer = 2.6;
       base.reward = 16 + Math.floor(this.stage * 1.9);
+    } else if (type === 'juggernaut') {
+      base.radius = 27;
+      base.hp = Math.round(185 * scale);
+      base.maxHp = base.hp;
+      base.shieldHp = Math.round(85 * scale);
+      base.maxShieldHp = base.shieldHp;
+      base.speed = 30 * diffSpeed;
+      base.damage = 2;
+      base.actionTimer = 3.2;
+      base.reward = 36 + Math.floor(this.stage * 2.9);
+    } else if (type === 'phantom_ace') {
+      base.radius = 15;
+      base.hp = Math.round(46 * scale);
+      base.maxHp = base.hp;
+      base.speed = 108 * diffSpeed;
+      base.actionTimer = 2.2;
+      base.reward = 22 + Math.floor(this.stage * 2.2);
+    } else if (type === 'void_leech') {
+      base.radius = 14;
+      base.hp = Math.round(38 * scale);
+      base.maxHp = base.hp;
+      base.speed = 96 * diffSpeed;
+      base.actionTimer = 2.0;
+      base.reward = 20 + Math.floor(this.stage * 2.1);
+    } else if (type === 'prism_knight') {
+      base.radius = 21;
+      base.hp = Math.round(72 * scale);
+      base.maxHp = base.hp;
+      base.shieldHp = Math.round(60 * scale);
+      base.maxShieldHp = base.shieldHp;
+      base.speed = 44 * diffSpeed;
+      base.actionTimer = 2.6;
+      base.reward = 26 + Math.floor(this.stage * 2.4);
     } else if (type === 'boss') {
       const bossMult = this.mode === 'bossrush' ? 1.05 : this.mode === 'chaos' ? 1.18 : 1.0;
       const storyCh = this.mode === 'story' ? getStoryChapter(this.storyChapterId) : null;
+      const worldOffset =
+        this.save.selectedWorld === 'magma'
+          ? 5
+          : this.save.selectedWorld === 'eclipse'
+          ? 6
+          : this.save.selectedWorld === 'abyss'
+          ? 7
+          : this.save.selectedWorld === 'aether'
+          ? 4
+          : this.save.selectedWorld === 'celestial_forge'
+          ? 8
+          : this.save.selectedWorld === 'singularity_core'
+          ? 9
+          : this.save.selectedWorld === 'omega_rift'
+          ? 10
+          : 0;
       const bossIdx =
         storyCh && storyCh.bossKind !== undefined
           ? storyCh.bossKind % BOSS_NAMES.length
           : this.mode === 'campaign' && this.stage === MAX_CAMPAIGN_STAGES
           ? 8
-          : (Math.floor(this.stage / 3) +
-              (this.mode === 'bossrush' ? this.stage : 0) +
-              (this.save.selectedWorld === 'magma'
-                ? 5
-                : this.save.selectedWorld === 'eclipse'
-                ? 6
-                : this.save.selectedWorld === 'abyss'
-                ? 7
-                : this.save.selectedWorld === 'aether'
-                ? 4
-                : 0)) %
-            BOSS_NAMES.length;
+          : (Math.floor(this.stage / 3) + (this.mode === 'bossrush' ? this.stage : 0) + worldOffset) % BOSS_NAMES.length;
       base.bossKind = bossIdx;
       base.radius = 40;
       base.x = CORE_X;
@@ -2661,39 +2866,51 @@ export class SpinMasterEngine {
       this.shakeIntensity = Math.max(this.shakeIntensity, 8);
     }
 
-    // Guarantee Mega Ultra (omega) enemies are tanky beasts (min 10k HP)
-    if (this.save.difficulty === 'omega') {
+    // Guarantee Mega Ultra (omega) & Imposible (impossible) enemies are true titans
+    if (this.save.difficulty === 'omega' || this.save.difficulty === 'impossible') {
+      const isImp = this.save.difficulty === 'impossible';
       const worldMult = WORLD_DEFS[this.save.selectedWorld].hpMult;
       const stageMult = this.getStageDifficultyMultiplier();
-      const minHp = type === 'boss' ? Math.round(160000 * stageMult * worldMult) : Math.round(10000 * stageMult * worldMult);
+      const baseRegularMin = isImp ? 100000 : 10000;
+      const baseBossMin = isImp ? 1500000 : 160000;
+      const baseShieldMin = isImp ? 28000 : 4500;
+      const minHp = type === 'boss' ? Math.round(baseBossMin * stageMult * worldMult) : Math.round(baseRegularMin * stageMult * worldMult);
       if (base.hp < minHp) {
         base.hp = minHp;
         base.maxHp = minHp;
       }
-      if (base.shieldHp > 0 && base.shieldHp < 4500) {
-        base.shieldHp = Math.round(4500 * stageMult * worldMult);
+      if (base.shieldHp > 0 && base.shieldHp < baseShieldMin) {
+        base.shieldHp = Math.round(baseShieldMin * stageMult * worldMult);
         base.maxShieldHp = base.shieldHp;
       }
-      if (type === 'armored' || type === 'colossus' || type === 'boss') {
+      if (isImp) {
+        base.damage = Math.max(base.damage, type === 'boss' || type === 'colossus' || type === 'juggernaut' ? 3 : 2);
+      } else if (type === 'armored' || type === 'colossus' || type === 'juggernaut' || type === 'boss') {
         base.damage = Math.max(base.damage, 2);
       }
     }
 
-    // Elite affix roll (V3)
+    // Elite affix roll (V3/V5)
     if (type !== 'boss' && type !== 'mimic' && !isSplitChild) {
       const eliteBase =
-        this.save.difficulty === 'omega'
+        this.save.difficulty === 'impossible'
+          ? 0.58
+          : this.save.difficulty === 'omega'
           ? 0.38
           : this.mode === 'chaos'
           ? 0.16
+          : this.save.selectedWorld === 'singularity_core'
+          ? 0.18
           : this.save.selectedWorld === 'abyss'
           ? 0.12
           : this.save.difficulty === 'chaos'
           ? 0.14
           : 0.055;
       const eliteModMult =
-        this.modifier === 'elite_rain' || this.modifier === 'pure_chaos' || this.activeChaosEvent === 'shadow_horde' ? 2.6 : 1;
-      if (Math.random() < Math.min(0.78, eliteBase * eliteModMult)) {
+        (this.modifier === 'elite_rain' || this.modifier === 'pure_chaos' || this.activeChaosEvent === 'shadow_horde' ? 2.6 : 1) *
+        (this.modifier === 'double_boss' ? 1.8 : 1);
+      const eliteCap = this.save.difficulty === 'impossible' ? 0.90 : 0.78;
+      if (Math.random() < Math.min(eliteCap, eliteBase * eliteModMult)) {
         const affixes: EliteAffix[] = ['armored', 'swift', 'vampiric', 'explosive'];
         base.isElite = true;
         base.eliteAffix = affixes[Math.floor(Math.random() * affixes.length)];
@@ -2701,7 +2918,9 @@ export class SpinMasterEngine {
         base.hp = Math.round(base.hp * (base.eliteAffix === 'armored' ? 2.2 : 1.75));
         base.maxHp = base.hp;
         if (base.eliteAffix === 'swift') base.speed *= 1.32;
-        if (this.save.difficulty === 'omega') base.damage = Math.max(base.damage, 2);
+        if (this.save.difficulty === 'omega' || this.save.difficulty === 'impossible') {
+          base.damage = Math.max(base.damage, 2);
+        }
         base.reward = Math.round(base.reward * 2.5);
       }
     }
@@ -2717,7 +2936,10 @@ export class SpinMasterEngine {
     const shuttleMult = this.shuttleActiveLeft > 0 ? 1.45 : 1;
     const furyMult = this.furyLeft > 0 ? 2 : 1;
     const enhMult =
-      1 + (this.save.enhances.chaos_edge || 0) * 0.12 + (this.save.enhances.omega_core || 0) * 0.18;
+      1 +
+      (this.save.enhances.chaos_edge || 0) * 0.12 +
+      (this.save.enhances.omega_core || 0) * 0.18 +
+      (this.save.enhances.v5_titan || 0) * 0.2;
     const ascMult = getAscensionMultiplier(this.save.ascensions || 0);
     const chaosEventMult = this.activeChaosEvent === 'chaos_overdrive' ? 1.8 : 1;
     const synCount = detectRingSynergies(this.save.rings).length;
@@ -2725,8 +2947,12 @@ export class SpinMasterEngine {
     const harmonyRelic = this.hasRelic('harmony_core') ? 1 + synCount * 0.25 : 1;
     const pilotMult = 1 + getPilotInfo(this.save).bonusPct / 100;
     const vampRelicMult = this.hasRelic('vamp_fang_v4') ? 1.15 : 1;
+    const titanRelicMult = this.hasRelic('titan_heart') ? 1.18 : 1;
+    const overlordMult = this.skills.overlord.activeLeft > 0 ? 1.25 : 1;
     const cardMasterMult = 1 + (this.save.enhances.card_master || 0) * 0.15;
-    const cardDmgMult = 1 + (this.activeCards.card_omega_dmg || 0) * 0.35 * cardMasterMult;
+    const cardDmgMult =
+      1 +
+      ((this.activeCards.card_omega_dmg || 0) * 0.35 + (this.activeCards.card_v5_frenzy || 0) * 0.45) * cardMasterMult;
     return (
       coreMult *
       runMult *
@@ -2739,19 +2965,32 @@ export class SpinMasterEngine {
       harmonyRelic *
       pilotMult *
       vampRelicMult *
+      titanRelicMult *
+      overlordMult *
       cardDmgMult
     );
   }
 
   private getSkillPower(): number {
-    return this.getGlobalPower() * (1 + this.save.tree.core_power * 0.15);
+    const cardMasterMult = 1 + (this.save.enhances.card_master || 0) * 0.15;
+    return (
+      this.getGlobalPower() *
+      (1 + this.save.tree.core_power * 0.15) *
+      (1 + (this.save.enhances.prism_amp || 0) * 0.16) *
+      (this.hasRelic('void_prism') ? 1.25 : 1) *
+      (1 + (this.activeCards.card_void_burst || 0) * 0.25 * cardMasterMult)
+    );
   }
 
   private getOrbitScale(): number {
     return (
-      (1 + (this.save.tree.blade_speed || 0) * 0.04 + (this.save.enhances.blade_resonance || 0) * 0.04) *
+      (1 +
+        (this.save.tree.blade_speed || 0) * 0.04 +
+        (this.save.enhances.blade_resonance || 0) * 0.04 +
+        (this.save.enhances.overlord_aura || 0) * 0.04) *
       (this.shuttleActiveLeft > 0 ? 1.32 : 1) *
       (this.hasteLeft > 0 ? 1.25 : 1) *
+      (this.skills.overlord.activeLeft > 0 ? 1.32 : 1) *
       (this.hasRelic('giant_ring') ? 1.15 : 1)
     );
   }
@@ -2766,12 +3005,13 @@ export class SpinMasterEngine {
   private getCritChance(): number {
     const ringSyns = detectRingSynergies(this.save.rings);
     const cardMasterMult = 1 + (this.save.enhances.card_master || 0) * 0.15;
-    const base = 0.1 + this.runUpgrades.crit * 0.045;
+    const base = 0.1 + this.runUpgrades.crit * 0.045 + (this.save.enhances.lucky_spin || 0) * 0.015;
     const overBonus = this.skills.overdrive.activeLeft > 0 ? 0.22 : 0;
     const shuttleBonus = this.shuttleActiveLeft > 0 ? 0.35 : 0;
     const critPowerBonus = this.critCoreLeft > 0 ? 0.5 : 0;
-    const chaosFrenzyBonus = this.activeChaosEvent === 'total_frenzy' ? 0.2 : 0;
-    const relicBonus = this.hasRelic('prism_lens') ? 0.08 : 0;
+    const chaosFrenzyBonus =
+      this.activeChaosEvent === 'total_frenzy' ? 0.2 : this.activeChaosEvent === 'rainbow_frenzy' ? 0.3 : 0;
+    const relicBonus = (this.hasRelic('prism_lens') ? 0.08 : 0) + (this.hasRelic('void_prism') ? 0.1 : 0);
     const synBonus = ringSyns.includes('quantum_rift') ? 0.15 : 0;
     const cardCritBonus = (this.activeCards.card_crit_surge || 0) * 0.15 * cardMasterMult;
     return Math.min(0.95, base + overBonus + shuttleBonus + critPowerBonus + chaosFrenzyBonus + relicBonus + synBonus + cardCritBonus);
@@ -2783,23 +3023,31 @@ export class SpinMasterEngine {
       1.75 +
       this.save.tree.crit_matrix * 0.16 +
       (this.save.enhances.omega_core || 0) * 0.1 +
+      (this.save.enhances.lucky_spin || 0) * 0.18 +
       (this.hasRelic('prism_lens') ? 0.25 : 0) +
       (this.critCoreLeft > 0 ? 0.5 : 0) +
-      (this.activeCards.card_crit_surge || 0) * 0.35 * cardMasterMult
+      (this.activeCards.card_crit_surge || 0) * 0.35 * cardMasterMult +
+      (this.activeCards.card_prism_chain || 0) * 0.4 * cardMasterMult
     );
   }
 
   private getCoinMultiplier(): number {
     const cardMasterMult = 1 + (this.save.enhances.card_master || 0) * 0.15;
     const modMult =
-      this.modifier === 'pure_chaos'
+      this.modifier === 'ultra_greed'
+        ? 2.4
+        : this.modifier === 'pure_chaos'
         ? 2.0
-        : this.modifier === 'frenzy'
+        : this.modifier === 'blitz'
+        ? 1.8
+        : this.modifier === 'hyper_speed'
+        ? 1.6
+        : this.modifier === 'neon_storm'
+        ? 1.5
+        : this.modifier === 'double_boss' || this.modifier === 'frenzy'
         ? 1.45
         : this.modifier === 'coin_rain'
         ? 1.25
-        : this.modifier === 'blitz'
-        ? 1.8
         : 1;
     const modeMult =
       this.mode === 'bossrush'
@@ -2815,15 +3063,25 @@ export class SpinMasterEngine {
         : 1;
     const worldMult = WORLD_DEFS[this.save.selectedWorld].rewardMult;
     const diffMult = DIFFICULTY_DEFS[this.save.difficulty].rewardMult;
-    const relicMult = (this.hasRelic('gold_magnet') ? 1.25 : 1) * (this.hasRelic('gravity_anchor') ? 1.2 : 1);
+    const relicMult =
+      (this.hasRelic('gold_magnet') ? 1.25 : 1) *
+      (this.hasRelic('gravity_anchor') ? 1.2 : 1) *
+      (this.hasRelic('hyper_magnet') ? 1.35 : 1) *
+      (this.hasRelic('fnf_mic') && this.stats.currentStreak >= 7 ? 1.25 : 1);
     const midasMult = this.midasLeft > 0 ? 2 : 1;
-    const goldenTideMult = this.activeChaosEvent === 'golden_tide' ? 1.85 : 1;
+    const goldenTideMult =
+      this.activeChaosEvent === 'rainbow_frenzy' ? 2.0 : this.activeChaosEvent === 'golden_tide' ? 1.85 : 1;
     const enhMult =
-      1 + (this.save.enhances.dark_fortune || 0) * 0.1 + (this.save.enhances.story_wisdom || 0) * 0.18;
+      1 +
+      (this.save.enhances.dark_fortune || 0) * 0.1 +
+      (this.save.enhances.story_wisdom || 0) * 0.18 +
+      (this.save.enhances.infinite_greed || 0) * 0.22;
     const rankMult = 1 + getComboRankBonus(getComboRank(this.stats.currentStreak));
     const ascMult = getAscensionMultiplier(this.save.ascensions || 0);
     const droneGoldMult = this.save.equippedDrones.includes('drone_gold') ? 1.25 : 1;
-    const cardGoldMult = 1 + (this.activeCards.card_gold_rush || 0) * 0.25 * cardMasterMult;
+    const cardGoldMult =
+      1 +
+      ((this.activeCards.card_gold_rush || 0) * 0.25 + (this.activeCards.card_luck_overload || 0) * 0.5) * cardMasterMult;
     return (
       (1 + this.runUpgrades.greed * 0.18) *
       modMult *
@@ -2960,7 +3218,9 @@ export class SpinMasterEngine {
             (e) => e.attachedToCore || Math.hypot(e.x - this.playerX, e.y - this.playerY) < 225
           );
           if (nearby) {
-            if (this.skills.overdrive.cooldownLeft <= 0.01) this.triggerSkill('overdrive');
+            if (this.skills.overlord.cooldownLeft <= 0.01) this.triggerSkill('overlord');
+            else if (this.skills.prismbeam.cooldownLeft <= 0.01) this.triggerSkill('prismbeam');
+            else if (this.skills.overdrive.cooldownLeft <= 0.01) this.triggerSkill('overdrive');
             else if (this.skills.laser.cooldownLeft <= 0.01) this.triggerSkill('laser');
             else if (this.skills.blackhole.cooldownLeft <= 0.01) this.triggerSkill('blackhole');
             else if (this.skills.meteor.cooldownLeft <= 0.01) this.triggerSkill('meteor');
@@ -3123,6 +3383,19 @@ export class SpinMasterEngine {
             this.hp = Math.min(this.maxHp, this.hp + 1);
             this.pools.spawnText(dx, dy - 10, '+1 ♥', '#34d399', true, 12);
           }
+        } else if (did === 'drone_shield') {
+          this.droneTimers[did] = Math.max(5.5, def.fireCd - (dLvl - 1) * 0.8);
+          for (const p of this.pools.projectiles) {
+            if (p.active && Math.hypot(p.x - this.playerX, p.y - this.playerY) < 165) {
+              p.active = false;
+              this.pools.spawnBurst(p.x, p.y, '#38bdf8', 4, 80, 'spark');
+            }
+          }
+          if (this.shieldHp < 10) {
+            this.shieldHp += 1;
+            this.pools.spawnWave(this.playerX, this.playerY, 86, '#38bdf8', 0.34, 4, 'visual');
+            this.pools.spawnText(dx, dy - 12, '+1 ESCUDO', '#38bdf8', false, 11);
+          }
         } else if (did === 'drone_gold') {
           this.droneTimers[did] = Math.max(0.7, def.fireCd / (1 + (dLvl - 1) * 0.08));
           for (const c of this.pools.coins) {
@@ -3162,6 +3435,27 @@ export class SpinMasterEngine {
               this.hp = Math.min(this.maxHp, this.hp + 1);
               this.pools.spawnText(dx, dy - 12, '+1 ♥', '#fb7185', true, 12);
             }
+          } else if (did === 'drone_plasma') {
+            this.pools.spawnArc(dx, dy, nearest.x, nearest.y, '#4ade80', 0.18);
+            if (nearest.shieldHp > 0) nearest.shieldHp = Math.max(0, nearest.shieldHp - Math.round(this.getSkillPower() * 35 * lvlScale));
+            this.damageEnemy(nearest, Math.round(this.getSkillPower() * 28 * lvlScale), 'plasma', false, true);
+            this.pools.spawnWave(nearest.x, nearest.y, 48, '#4ade80', 0.2, 2.5, 'visual');
+          } else if (did === 'drone_sniper') {
+            let prized = this.enemies[0];
+            for (const e of this.enemies) {
+              if (e.hp > prized.hp) prized = e;
+            }
+            this.pools.spawnArc(dx, dy, prized.x, prized.y, '#fde047', 0.22);
+            audio.playSniperShot();
+            this.damageEnemy(prized, Math.round(this.getSkillPower() * 52 * lvlScale), 'astral_lance', true, true);
+          } else if (did === 'drone_chaos') {
+            this.pools.spawnArc(dx, dy, nearest.x, nearest.y, '#f472b6', 0.18);
+            nearest.burnTimer = Math.max(nearest.burnTimer, 2.2);
+            nearest.burnDps = Math.max(nearest.burnDps, this.getSkillPower() * 14);
+            nearest.slowTimer = Math.max(nearest.slowTimer, 1.8);
+            this.damageEnemy(nearest, Math.round(this.getSkillPower() * 26 * lvlScale), 'chaos', Math.random() < 0.4, true);
+            this.chainLightning(nearest, Math.round(this.getSkillPower() * 16 * lvlScale), 2, false);
+            this.addChaosGauge(4);
           }
         } else {
           this.droneTimers[did] = 0.35;
@@ -3169,7 +3463,7 @@ export class SpinMasterEngine {
       }
     }
 
-    // Active Chaos Event ticks (V3)
+    // Active Chaos Event ticks (V3/V5)
     if (this.activeChaosEvent !== 'none') {
       this.chaosEventLeft = Math.max(0, this.chaosEventLeft - dt);
       this.chaosEventTickAccum -= dt;
@@ -3188,6 +3482,24 @@ export class SpinMasterEngine {
           const target = this.enemies[Math.floor(Math.random() * this.enemies.length)];
           this.pools.spawnArc(this.playerX, this.playerY, target.x, target.y, '#f472b6', 0.2);
           this.damageEnemy(target, this.getSkillPower() * 32, 'chaos', true, false);
+        } else if (this.activeChaosEvent === 'omega_apocalypse' && this.enemies.length > 0) {
+          this.chaosEventTickAccum = 0.48;
+          const target = this.enemies[Math.floor(Math.random() * this.enemies.length)];
+          this.triggerExplosion(target.x, target.y, 112, Math.round(this.getSkillPower() * 58), true);
+          this.pools.spawnArc(this.playerX, this.playerY, target.x, target.y, '#fb7185', 0.22);
+        } else if (this.activeChaosEvent === 'rainbow_frenzy' && this.enemies.length > 0) {
+          this.chaosEventTickAccum = 0.52;
+          const target = this.enemies[Math.floor(Math.random() * this.enemies.length)];
+          this.chainLightning(target, Math.round(this.getSkillPower() * 36), 3, true);
+          this.pools.spawnPhantom(
+            this.playerX,
+            this.playerY,
+            Math.cos(this.worldTime * 5) * 340,
+            Math.sin(this.worldTime * 5) * 340,
+            this.getSkillPower() * 28,
+            '#38bdf8',
+            2
+          );
         } else {
           this.chaosEventTickAccum = 0.8;
         }
@@ -3197,6 +3509,17 @@ export class SpinMasterEngine {
       }
     } else if (this.mode === 'chaos') {
       this.addChaosGauge(dt * 2.2);
+    }
+
+    // Neon Storm modifier periodic orbital neon lightning
+    if (this.modifier === 'neon_storm' && this.enemies.length > 0) {
+      this.neonStormAccum -= dt;
+      if (this.neonStormAccum <= 0) {
+        this.neonStormAccum = 0.9;
+        const target = this.enemies[Math.floor(Math.random() * this.enemies.length)];
+        this.pools.spawnArc(this.playerX, this.playerY, target.x, target.y, '#22d3ee', 0.2);
+        this.chainLightning(target, Math.round(this.getSkillPower() * 26), 2, false);
+      }
     }
 
     if (this.shuttleActiveLeft > 0) {
@@ -3250,23 +3573,26 @@ export class SpinMasterEngine {
 
     // Rotate core & 3 concentric blade rings
     const parasiteSlow = this.enemies.some((e) => e.attachedToCore) ? 0.62 : 1;
-    const cardTurboMult = 1 + (this.activeCards.card_turbo_spin || 0) * 0.3 * (1 + (this.save.enhances.card_master || 0) * 0.15);
+    const cardTurboMult =
+      1 + ((this.activeCards.card_turbo_spin || 0) * 0.3 + (this.activeCards.card_v5_frenzy || 0) * 0.25) * cardMasterMult;
     const spinBoost =
       (1 + this.runUpgrades.speed * 0.14) *
-      (1 + (this.save.enhances.living_overdrive || 0) * 0.08) *
+      (1 + (this.save.enhances.living_overdrive || 0) * 0.08 + (this.save.enhances.overlord_aura || 0) * 0.09) *
       (this.hasRelic('turbo_gear') ? 1.22 : 1) *
+      (this.hasRelic('fnf_mic') ? 1.25 : 1) *
       (this.skills.overdrive.activeLeft > 0 ? 2.1 : 1) *
+      (this.skills.overlord.activeLeft > 0 ? 1.45 : 1) *
       (this.skills.chrono.activeLeft > 0 ? 1.55 : 1) *
       (this.shuttleActiveLeft > 0 ? 1.65 : 1) *
       (this.hasteLeft > 0 ? 1.6 : 1) *
-      (this.activeChaosEvent === 'total_frenzy' ? 1.65 : 1) *
-      (this.modifier === 'frenzy' || this.modifier === 'pure_chaos' ? 1.25 : 1) *
+      (this.activeChaosEvent === 'total_frenzy' ? 1.65 : this.activeChaosEvent === 'rainbow_frenzy' ? 1.8 : 1) *
+      (this.modifier === 'frenzy' || this.modifier === 'pure_chaos' ? 1.25 : this.modifier === 'hyper_speed' ? 1.35 : 1) *
       (this.tornadoTimer > 0 ? 1.45 : 1) *
       cardTurboMult *
       parasiteSlow;
 
     this.coreAngle += dt * 1.1 * spinBoost;
-    const baseRingSpeeds = [2.25, 1.85, 1.52, 1.28, 1.08, 0.92, 0.82, 0.74, 0.67, 0.61, 0.56, 0.52];
+    const baseRingSpeeds = [2.25, 1.85, 1.52, 1.28, 1.08, 0.92, 0.82, 0.74, 0.67, 0.61, 0.56, 0.52, 0.48, 0.44, 0.41, 0.38];
     for (let i = 0; i < this.save.rings.length; i++) {
       const ring = this.save.rings[i];
       if (!ring.enabled) continue;
@@ -3317,7 +3643,7 @@ export class SpinMasterEngine {
 
   private updateTitleAttract(dt: number): void {
     this.coreAngle += dt * 0.9;
-    const baseRingSpeeds = [1.85, 1.5, 1.24, 1.04, 0.88, 0.75, 0.67, 0.6, 0.54, 0.49, 0.45, 0.41];
+    const baseRingSpeeds = [1.85, 1.5, 1.24, 1.04, 0.88, 0.75, 0.67, 0.6, 0.54, 0.49, 0.45, 0.41, 0.38, 0.35, 0.33, 0.3];
     for (let i = 0; i < this.save.rings.length; i++) {
       const ring = this.save.rings[i];
       if (!ring.enabled) continue;
@@ -3375,18 +3701,26 @@ export class SpinMasterEngine {
 
       this.spawnTimer -= dt;
       const isOmega = this.save.difficulty === 'omega';
-      const maxInfEnemies = isOmega ? 68 : this.mode === 'rush' ? 20 : 18;
+      const isImpossible = this.save.difficulty === 'impossible';
+      const isExtreme = isOmega || isImpossible;
+      const maxInfEnemies = isImpossible ? 78 : isOmega ? 68 : this.mode === 'rush' ? 20 : 18;
       if (this.spawnTimer <= 0 && this.enemies.length < maxInfEnemies) {
         const mins = this.stats.elapsedTime / 60;
-        const frenzyMult = (this.modifier === 'frenzy' || this.mode === 'rush' ? 0.68 : 1) * (isOmega ? 0.32 : 1);
-        this.spawnTimer = isOmega
+        const frenzyMult = (this.modifier === 'frenzy' || this.mode === 'rush' ? 0.68 : 1) * (isExtreme ? 0.3 : 1);
+        this.spawnTimer = isImpossible
+          ? Math.max(0.04, 0.085 - mins * 0.012)
+          : isOmega
           ? Math.max(0.06, 0.11 - mins * 0.015)
           : Math.max(0.24, (1.05 - mins * 0.14) * frenzyMult);
-        const burst = isOmega ? 3 + (Math.random() < 0.55 ? 1 : 0) : 1;
+        const burst = isImpossible
+          ? 4 + (Math.random() < 0.65 ? 1 : 0)
+          : isOmega
+          ? 3 + (Math.random() < 0.55 ? 1 : 0)
+          : 1;
         for (let b = 0; b < burst && this.enemies.length < maxInfEnemies; b++) {
           this.spawnEnemy();
         }
-        if (!isOmega && (this.mode === 'rush' || this.stats.kills >= 20) && Math.random() < Math.min(0.5, 0.22 + mins * 0.06) && this.enemies.length < maxInfEnemies) {
+        if (!isExtreme && (this.mode === 'rush' || this.stats.kills >= 20) && Math.random() < Math.min(0.5, 0.22 + mins * 0.06) && this.enemies.length < maxInfEnemies) {
           this.spawnEnemy();
         }
       }
@@ -3394,6 +3728,8 @@ export class SpinMasterEngine {
     }
 
     const isOmega = this.save.difficulty === 'omega';
+    const isImpossible = this.save.difficulty === 'impossible';
+    const isExtreme = isOmega || isImpossible;
     const isBossStage =
       this.mode === 'bossrush' ||
       this.mode === 'daily' ||
@@ -3404,13 +3740,15 @@ export class SpinMasterEngine {
     if (this.mode === 'bossrush') {
       if (!this.bossSpawnedInStage) {
         this.spawnEnemy('boss');
+        if (this.modifier === 'double_boss') this.spawnEnemy('juggernaut');
       }
-      if (isOmega && this.enemies.length < 28) {
+      const rushCap = isImpossible ? 36 : 28;
+      if (isExtreme && this.enemies.length < rushCap) {
         this.spawnTimer -= dt;
         if (this.spawnTimer <= 0) {
-          this.spawnTimer = 0.14;
+          this.spawnTimer = isImpossible ? 0.09 : 0.14;
           this.spawnEnemy();
-          if (this.enemies.length < 28) this.spawnEnemy();
+          if (this.enemies.length < rushCap) this.spawnEnemy();
         }
       }
       return;
@@ -3419,11 +3757,12 @@ export class SpinMasterEngine {
     if (isBossStage && !this.bossSpawnedInStage) {
       if (this.killsInStage >= Math.floor(this.killsTarget * (this.mode === 'daily' ? 0.5 : 0.32)) || this.enemies.length === 0) {
         this.spawnEnemy('boss');
+        if (this.modifier === 'double_boss') this.spawnEnemy('juggernaut');
       }
     }
 
-    const stageCap = isOmega ? 62 : 15;
-    const bossAddCap = isOmega ? 32 : 4;
+    const stageCap = isImpossible ? 72 : isOmega ? 62 : 15;
+    const bossAddCap = isImpossible ? 40 : isOmega ? 32 : 4;
     const totalPending = isBossStage
       ? !this.bossSpawnedInStage || this.enemies.length < bossAddCap
       : this.killsInStage + this.enemies.length < this.killsTarget;
@@ -3431,11 +3770,13 @@ export class SpinMasterEngine {
 
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
-      const frenzyMult = this.modifier === 'frenzy' || this.modifier === 'blitz' ? 0.68 : 1;
-      const stageSpawnDiv = Math.min(1.8, this.getStageDifficultyMultiplier());
-      if (isOmega) {
-        this.spawnTimer = Math.max(0.065, 0.13 / Math.min(1.9, stageSpawnDiv));
-        const burst = 3 + (Math.random() < 0.6 ? 1 : 0);
+      const frenzyMult = this.modifier === 'frenzy' || this.modifier === 'blitz' || this.modifier === 'hyper_speed' ? 0.68 : 1;
+      const stageSpawnDiv = Math.min(2.1, this.getStageDifficultyMultiplier());
+      if (isExtreme) {
+        this.spawnTimer = isImpossible
+          ? Math.max(0.045, 0.095 / Math.min(2.1, stageSpawnDiv))
+          : Math.max(0.065, 0.13 / Math.min(1.9, stageSpawnDiv));
+        const burst = isImpossible ? 4 + (Math.random() < 0.65 ? 1 : 0) : 3 + (Math.random() < 0.6 ? 1 : 0);
         for (let b = 0; b < burst; b++) {
           if (this.enemies.length >= stageCap) break;
           if (!isBossStage && this.killsInStage + this.enemies.length >= this.killsTarget) break;
@@ -3454,28 +3795,56 @@ export class SpinMasterEngine {
 
   private getActiveBladePoints(): BladeHitPoint[] {
     const points: BladeHitPoint[] = [];
-    const bladeScale = getRingBladeScale(this.save.rings);
+    const ringSpread = this.save.settings.ringSpread ?? 0.35;
+    const bladeScale = getRingBladeScale(this.save.rings, ringSpread);
     const orbitScale = this.getOrbitScale();
     for (let r = 0; r < this.save.rings.length; r++) {
       const ring = this.save.rings[r];
       if (!ring.enabled) continue;
-      const totalCount = Math.min(8, ring.count + this.runUpgrades.blades + (this.activeCards.card_extra_blade || 0));
-      const baseRadius = getRingArenaRadius(r, this.save.rings) * ring.radiusScale * orbitScale;
+      const totalCount = Math.min(
+        10,
+        ring.count + this.runUpgrades.blades + (this.activeCards.card_extra_blade || 0) + (this.activeCards.card_hyper_blade || 0) * 2
+      );
+      const baseRadius = getRingArenaRadius(r, this.save.rings, ringSpread) * ring.radiusScale * orbitScale;
       const def = BLADE_DEFS[ring.bladeType];
       const dmg = this.getBaseBladeDamage(ring.bladeType);
+      const dir = ring.direction === 'cw' ? 1 : -1;
       for (let b = 0; b < totalCount; b++) {
         const a = this.ringAngles[r] + (Math.PI * 2 * b) / totalCount;
         const reachBonus = ring.bladeType === 'orbit' ? 14 * bladeScale : 0;
         const rad = baseRadius + reachBonus;
+        const bx = this.playerX + Math.cos(a) * rad;
+        const by = this.playerY + Math.sin(a) * rad;
+
+        // Tangent vector aligned with blade sprite rotation
+        const tangA = a + (dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
+        const tx = Math.cos(tangA);
+        const ty = Math.sin(tangA);
+
+        const tipLen = Math.max(16, def.reach * 0.72 * bladeScale);
+        const tailLen = Math.max(10, def.reach * 0.38 * bladeScale);
+        const thickness = Math.max(9, def.reach * 0.36 * bladeScale);
+
+        const tipX = bx + tx * tipLen;
+        const tipY = by + ty * tipLen;
+        const tailX = bx - tx * tailLen;
+        const tailY = by - ty * tailLen;
+        const broadReach = tipLen + thickness;
+
         points.push({
-          x: this.playerX + Math.cos(a) * rad,
-          y: this.playerY + Math.sin(a) * rad,
+          x: bx,
+          y: by,
           angle: a,
           type: ring.bladeType,
           ringIdx: r,
           bladeIdx: b,
           radius: rad,
-          reach: def.reach * (0.78 + 0.22 * bladeScale),
+          reach: broadReach,
+          thickness,
+          tipX,
+          tipY,
+          tailX,
+          tailY,
           dmg,
           key: `${r}_${b}`,
         });
@@ -3486,7 +3855,9 @@ export class SpinMasterEngine {
 
   private updateEnemies(dt: number, blades: BladeHitPoint[]): void {
     const frenzySpeed =
-      this.modifier === 'frenzy' || this.modifier === 'overheat' || this.modifier === 'pure_chaos'
+      this.modifier === 'hyper_speed'
+        ? 1.45
+        : this.modifier === 'frenzy' || this.modifier === 'overheat' || this.modifier === 'pure_chaos'
         ? 1.28
         : this.modifier === 'blitz'
         ? 1.22
@@ -3618,6 +3989,47 @@ export class SpinMasterEngine {
           const a = Math.atan2(this.playerY - en.y, this.playerX - en.x);
           this.pools.spawnProjectile(en.x, en.y, Math.cos(a) * 155, Math.sin(a) * 155, 8.5, 1, '#f43f5e');
         }
+      } else if (en.type === 'juggernaut') {
+        en.actionTimer -= dt;
+        const chargeMult = en.actionTimer < 0.7 ? 2.4 : 1;
+        if (en.actionTimer <= 0) en.actionTimer = 3.4;
+        en.x += nx * moveSpeed * chargeMult * dt;
+        en.y += ny * moveSpeed * chargeMult * dt;
+      } else if (en.type === 'phantom_ace') {
+        en.actionTimer -= dt;
+        if (en.actionTimer <= 0 && dist > 105) {
+          en.actionTimer = 2.4;
+          const blink = Math.min(72, dist - 78);
+          en.x += nx * blink + -ny * (Math.random() - 0.5) * 44;
+          en.y += ny * blink + nx * (Math.random() - 0.5) * 44;
+          this.pools.spawnWave(en.x, en.y, 34, '#38bdf8', 0.22, 2.5, 'visual');
+        } else {
+          const weave = Math.sin(this.worldTime * 7 + en.wobbleSeed) * 0.9;
+          en.x += (nx - ny * weave) * moveSpeed * dt;
+          en.y += (ny + nx * weave) * moveSpeed * dt;
+        }
+      } else if (en.type === 'void_leech') {
+        en.x += nx * moveSpeed * dt;
+        en.y += ny * moveSpeed * dt;
+        en.actionTimer -= dt;
+        if (en.actionTimer <= 0 && dist < 170) {
+          en.actionTimer = 2.1;
+          en.hp = Math.min(en.maxHp, en.hp + Math.round(en.maxHp * 0.08));
+          this.pools.spawnArc(en.x, en.y, this.playerX, this.playerY, '#a855f7', 0.16);
+        }
+      } else if (en.type === 'prism_knight') {
+        en.x += nx * moveSpeed * dt;
+        en.y += ny * moveSpeed * dt;
+        en.actionTimer -= dt;
+        if (en.actionTimer <= 0) {
+          en.actionTimer = 2.8;
+          this.pools.spawnWave(en.x, en.y, 78, '#38bdf8', 0.3, 3, 'visual');
+          for (const ally of this.enemies) {
+            if (ally.id !== en.id && Math.hypot(ally.x - en.x, ally.y - en.y) < 120 && ally.shieldHp > 0) {
+              ally.shieldHp = Math.min(ally.maxShieldHp, ally.shieldHp + Math.round(ally.maxShieldHp * 0.12));
+            }
+          }
+        }
       } else {
         let swirl = 0;
         if (this.modifier === 'reverse_gravity') swirl = -0.58;
@@ -3634,21 +4046,26 @@ export class SpinMasterEngine {
 
       en.angle += en.spin * dt * slowFactor;
 
-      // Blade collisions
+      // Blade collisions with calibrated physical capsule hitboxes
       for (let b = 0; b < blades.length; b++) {
         const bl = blades[b];
-        const hitDist = en.radius + bl.reach * 0.72;
+        const broadDist = en.radius + bl.reach;
         const ddx = en.x - bl.x;
         const ddy = en.y - bl.y;
-        if (ddx * ddx + ddy * ddy <= hitDist * hitDist) {
-          const lastT = en.lastBladeHitMap[bl.key] ?? -99;
-          const hitCd = BLADE_DEFS[bl.type].hitCd * (this.cloneLeft > 0 ? 0.62 : 1);
-          if (this.worldTime - lastT >= hitCd) {
-            en.lastBladeHitMap[bl.key] = this.worldTime;
+        if (ddx * ddx + ddy * ddy <= broadDist * broadDist) {
+          const hitDist = en.radius + bl.thickness;
+          const hitRadius = hitDist;
+          const dSq = distSqToSegment(en.x, en.y, bl.tailX, bl.tailY, bl.tipX, bl.tipY);
+          if (dSq <= hitRadius * hitRadius) {
+            const lastT = en.lastBladeHitMap[bl.key] ?? -99;
+            const hitCd = BLADE_DEFS[bl.type].hitCd * (this.cloneLeft > 0 ? 0.62 : 1);
+            if (this.worldTime - lastT >= hitCd) {
+              en.lastBladeHitMap[bl.key] = this.worldTime;
             const isCrit = Math.random() < this.getCritChance();
             let dmg = bl.dmg * (isCrit ? this.getCritMultiplier() : 1);
 
             const synForgeMult = 1 + (this.save.enhances.synergy_forge || 0) * 0.15;
+            const cardMasterMult = 1 + (this.save.enhances.card_master || 0) * 0.15;
             if (bl.type === 'saw' && en.type === 'boss') dmg *= 1.38 * elemBoost;
             if (bl.type === 'saw' && (en.slowTimer > 0 || en.freezeTimer > 0) && ringSyns.includes('frost_saw')) {
               dmg *= 1.35 * synForgeMult;
@@ -3658,9 +4075,15 @@ export class SpinMasterEngine {
             if ((en.slowTimer > 0 || en.freezeTimer > 0) && ringSyns.includes('time_eclipse')) dmg *= 1.4 * synForgeMult;
             if (ringSyns.includes('infinity_paradox')) dmg *= 1.4 * synForgeMult;
             if ((en.type === 'boss' || en.isElite) && this.hasRelic('omega_sigil')) dmg *= 1.45;
+            if ((en.type === 'boss' || en.isElite) && this.hasRelic('zenith_crown')) dmg *= 1.45;
+            if ((en.type === 'boss' || en.isElite || en.shieldHp > 0 || this.save.difficulty === 'impossible') && (this.save.enhances.impossible_will || 0) > 0) {
+              dmg *= 1 + (this.save.enhances.impossible_will || 0) * 0.2;
+            }
+            if (en.burnTimer > 0 && ringSyns.includes('cosmic_dragon')) dmg *= 1.55 * synForgeMult;
+            if (ringSyns.includes('zenith_singularity')) dmg *= 1.5 * synForgeMult;
             if (en.freezeTimer > 0) dmg *= 1.25;
             if (
-              (en.type === 'armored' || en.type === 'colossus') &&
+              (en.type === 'armored' || en.type === 'colossus' || en.type === 'juggernaut') &&
               bl.type !== 'fire' &&
               bl.type !== 'saw' &&
               bl.type !== 'crystal' &&
@@ -3671,20 +4094,40 @@ export class SpinMasterEngine {
               bl.type !== 'omega' &&
               bl.type !== 'nova_star' &&
               bl.type !== 'blood_scythe' &&
-              bl.type !== 'infinity_blade'
+              bl.type !== 'infinity_blade' &&
+              bl.type !== 'nova_core' &&
+              bl.type !== 'rift_edge' &&
+              bl.type !== 'pulse_glaive' &&
+              bl.type !== 'dragon_fang' &&
+              bl.type !== 'astral_lance' &&
+              bl.type !== 'hyper_zenith'
             ) {
               dmg *= 0.8;
             }
 
-            // Shielder front shield absorbs hits until broken (Plasma, Omega & Infinity pierce)
-            if (en.shieldHp > 0 && bl.type !== 'plasma' && bl.type !== 'omega' && bl.type !== 'infinity_blade') {
+            // Front shield absorbs hits until broken (Plasma, Omega, Infinity, Rift & Zenith pierce)
+            if (
+              en.shieldHp > 0 &&
+              bl.type !== 'plasma' &&
+              bl.type !== 'omega' &&
+              bl.type !== 'infinity_blade' &&
+              bl.type !== 'rift_edge' &&
+              bl.type !== 'hyper_zenith'
+            ) {
               const shieldMult =
-                bl.type === 'saw' || bl.type === 'crystal' || bl.type === 'solar' || bl.type === 'eclipse' || bl.type === 'quantum_disc'
-                  ? 1.8
+                bl.type === 'saw' ||
+                bl.type === 'crystal' ||
+                bl.type === 'solar' ||
+                bl.type === 'eclipse' ||
+                bl.type === 'quantum_disc' ||
+                bl.type === 'dragon_fang' ||
+                bl.type === 'astral_lance' ||
+                bl.type === 'pulse_glaive'
+                  ? 1.85
                   : 1;
               en.shieldHp = Math.max(0, en.shieldHp - dmg * shieldMult);
-              if (bl.type === 'solar' || bl.type === 'eclipse') {
-                dmg *= 0.55;
+              if (bl.type === 'solar' || bl.type === 'eclipse' || bl.type === 'dragon_fang' || ringSyns.includes('hyper_eclipse')) {
+                dmg *= 0.65;
               } else {
                 en.hitFlash = 0.65;
                 this.pools.spawnBurst(en.x, en.y, '#67e8f9', 4, 110, 'spark');
@@ -3709,6 +4152,9 @@ export class SpinMasterEngine {
             if (this.activeCards.card_chain_bolt > 0 && Math.random() < 0.42) {
               this.chainLightning(en, Math.round(dmg * 0.45 * this.activeCards.card_chain_bolt), 2, false);
             }
+            if ((this.activeCards.card_prism_chain || 0) > 0 && isCrit) {
+              this.chainLightning(en, Math.round(dmg * 0.55 * cardMasterMult), 3, true);
+            }
             if (this.activeCards.card_nova_blast > 0) {
               this.cardNovaHits += 1;
               if (this.cardNovaHits >= 5) {
@@ -3717,7 +4163,7 @@ export class SpinMasterEngine {
               }
             }
 
-            // Elemental, V2, V3, V4 & Ultra Mega Plus blade effects
+            // Elemental, V2, V3, V4 & V5 blade effects
             if (bl.type === 'ice') {
               en.slowTimer = Math.max(en.slowTimer, 2.2 * elemBoost);
               if (isCrit) en.freezeTimer = Math.max(en.freezeTimer, 0.9);
@@ -3791,6 +4237,9 @@ export class SpinMasterEngine {
               if (ringSyns.includes('omega_nova')) {
                 this.triggerExplosion(en.x, en.y, 82, Math.round(dmg * 0.6 * synForgeMult), true);
               }
+              if (ringSyns.includes('cosmic_dragon')) {
+                this.triggerExplosion(en.x, en.y, 88, Math.round(dmg * 0.65 * synForgeMult), true);
+              }
             } else if (bl.type === 'chaos') {
               const roll = Math.floor(Math.random() * 4);
               if (roll === 0) en.slowTimer = Math.max(en.slowTimer, 2.2);
@@ -3810,8 +4259,8 @@ export class SpinMasterEngine {
               if (ringSyns.includes('time_eclipse')) {
                 en.slowTimer = Math.max(en.slowTimer, 2.0);
               }
-              if (ringSyns.includes('crimson_eclipse')) {
-                this.triggerExplosion(en.x, en.y, 66, Math.round(dmg * 0.5 * synForgeMult), true);
+              if (ringSyns.includes('crimson_eclipse') || ringSyns.includes('hyper_eclipse')) {
+                this.triggerExplosion(en.x, en.y, 68, Math.round(dmg * 0.54 * synForgeMult), true);
               }
             } else if (bl.type === 'gravity') {
               for (const other of this.enemies) {
@@ -3872,14 +4321,62 @@ export class SpinMasterEngine {
                 this.triggerExplosion(en.x, en.y, 66, Math.round(dmg * 0.5 * synForgeMult), true);
               }
             } else if (bl.type === 'quantum_disc') {
-              if (isCrit || ringSyns.includes('quantum_nova')) {
-                this.damageEnemy(en, Math.round(dmg * 0.5), 'quantum_disc', false, true);
+              if (isCrit || ringSyns.includes('quantum_nova') || ringSyns.includes('astral_matrix')) {
+                this.damageEnemy(en, Math.round(dmg * 0.55), 'quantum_disc', false, true);
+              }
+              if (isCrit && ringSyns.includes('astral_matrix')) {
+                this.chainLightning(en, Math.round(dmg * 0.65 * synForgeMult), 3, true);
               }
             } else if (bl.type === 'infinity_blade') {
               en.burnTimer = Math.max(en.burnTimer, 2.5);
               en.burnDps = Math.max(en.burnDps, bl.dmg * 0.6 * elemBoost);
               en.slowTimer = Math.max(en.slowTimer, 2.0);
               this.chainLightning(en, Math.round(dmg * 0.55), 3, true);
+              if (ringSyns.includes('zenith_singularity')) {
+                this.triggerExplosion(en.x, en.y, 90, Math.round(dmg * 0.62 * synForgeMult), true);
+              }
+            } else if (bl.type === 'nova_core') {
+              this.novaCoreHits += 1;
+              if (this.novaCoreHits >= 2) {
+                this.novaCoreHits = 0;
+                this.triggerExplosion(en.x, en.y, 92, Math.round(dmg * 0.85), true);
+              }
+            } else if (bl.type === 'rift_edge') {
+              if (en.type !== 'boss' && en.hp > 0 && en.hp / en.maxHp < 0.16) {
+                en.hp = 0;
+                this.pools.spawnText(en.x, en.y - en.radius - 14, 'FISURA', '#c084fc', true, 11);
+                this.pools.spawnBurst(en.x, en.y, '#c084fc', 10, 145, 'shard');
+              } else if (en.type !== 'boss' && en.type !== 'magnetar') {
+                en.x += ((bl.x - en.x) / (hitDist || 1)) * 16;
+                en.y += ((bl.y - en.y) / (hitDist || 1)) * 16;
+              }
+              if (ringSyns.includes('hyper_eclipse')) {
+                this.pools.spawnWave(en.x, en.y, 72, '#c084fc', 0.24, 3.2, 'visual');
+              }
+            } else if (bl.type === 'pulse_glaive') {
+              this.pools.spawnWave(en.x, en.y, 58, '#22d3ee', 0.22, 3, 'visual');
+              for (const sid of SKILL_ORDER) {
+                if (this.skills[sid].cooldownLeft > 0) {
+                  this.skills[sid].cooldownLeft = Math.max(0, this.skills[sid].cooldownLeft - 0.2);
+                }
+              }
+            } else if (bl.type === 'dragon_fang') {
+              en.burnTimer = Math.max(en.burnTimer, 3.4);
+              en.burnDps = Math.max(en.burnDps, bl.dmg * 0.72 * elemBoost);
+              if (isCrit || ringSyns.includes('cosmic_dragon')) {
+                this.triggerExplosion(en.x, en.y, 76, Math.round(dmg * 0.62 * synForgeMult), true);
+              }
+            } else if (bl.type === 'astral_lance') {
+              this.chainLightning(en, Math.round(dmg * 0.65 * elemBoost), isCrit && ringSyns.includes('astral_matrix') ? 5 : 3, true);
+            } else if (bl.type === 'hyper_zenith') {
+              en.burnTimer = Math.max(en.burnTimer, 3.0);
+              en.burnDps = Math.max(en.burnDps, bl.dmg * 0.75 * elemBoost);
+              en.slowTimer = Math.max(en.slowTimer, 2.4);
+              this.chainLightning(en, Math.round(dmg * 0.68), 4, true);
+              this.pools.spawnWave(en.x, en.y, 78, '#fde047', 0.22, 3.4, 'visual');
+              if (ringSyns.includes('zenith_singularity')) {
+                this.triggerExplosion(en.x, en.y, 96, Math.round(dmg * 0.7 * synForgeMult), true);
+              }
             }
 
             if (ringSyns.includes('chaos_convergence')) {
@@ -3891,13 +4388,14 @@ export class SpinMasterEngine {
               }
             }
 
-            if (en.type !== 'boss' && en.type !== 'magnetar' && en.type !== 'colossus' && !en.attachedToCore) {
+            if (en.type !== 'boss' && en.type !== 'magnetar' && en.type !== 'colossus' && en.type !== 'juggernaut' && !en.attachedToCore) {
               en.x -= nx * (bl.type === 'orbit' ? 14 : bl.type === 'vortex' ? -6 : 7);
               en.y -= ny * (bl.type === 'orbit' ? 14 : bl.type === 'vortex' ? -6 : 7);
             }
           }
         }
       }
+    }
 
       if (en.hp <= 0) {
         this.handleEnemyDeath(en, i);
@@ -4236,11 +4734,14 @@ export class SpinMasterEngine {
 
     const essenceMult =
       (this.hasRelic('chaos_crown') ? 1.25 : 1) *
+      (this.hasRelic('zenith_crown') ? 1.2 : 1) *
       (1 +
         (this.save.enhances.dark_fortune || 0) * 0.1 +
         (this.save.enhances.essence_siphon || 0) * 0.12 +
         (this.save.enhances.story_wisdom || 0) * 0.16);
-    const luckBoost = (this.hasRelic('lucky_dice') ? 2 : 1) * (1 + (this.save.enhances.omega_luck || 0) * 0.15);
+    const luckBoost =
+      (this.hasRelic('lucky_dice') ? 2 : 1) *
+      (1 + (this.save.enhances.omega_luck || 0) * 0.15 + (this.save.enhances.lucky_spin || 0) * 0.15);
 
     if (isBoss) {
       this.stats.bossesKilled += 1;
@@ -4254,12 +4755,34 @@ export class SpinMasterEngine {
       }
       const crystalDrop =
         (this.mode === 'bossrush' ? 4 : 3) +
-        (this.save.difficulty === 'omega' ? 5 : this.save.difficulty === 'chaos' ? 3 : this.save.difficulty === 'shuttle' ? 2 : 0) +
-        (this.save.selectedWorld === 'eclipse' || this.save.selectedWorld === 'abyss' || this.save.selectedWorld === 'omega_rift' ? 1 : 0) +
+        (this.save.difficulty === 'impossible'
+          ? 8
+          : this.save.difficulty === 'omega'
+          ? 5
+          : this.save.difficulty === 'chaos'
+          ? 3
+          : this.save.difficulty === 'shuttle'
+          ? 2
+          : 0) +
+        (this.save.selectedWorld === 'eclipse' ||
+        this.save.selectedWorld === 'abyss' ||
+        this.save.selectedWorld === 'omega_rift' ||
+        this.save.selectedWorld === 'celestial_forge' ||
+        this.save.selectedWorld === 'singularity_core'
+          ? 1
+          : 0) +
         (this.hasRelic('star_compass') ? 1 : 0);
       this.pools.spawnCoin(en.x, en.y, crystalDrop, true, true);
       const essenceGain =
-        Math.max(2, Math.round((3 + (this.mode === 'chaos' ? 3 : 0) + (this.save.difficulty === 'omega' ? 3 : 0)) * essenceMult)) +
+        Math.max(
+          2,
+          Math.round(
+            (3 +
+              (this.mode === 'chaos' ? 3 : 0) +
+              (this.save.difficulty === 'impossible' ? 6 : this.save.difficulty === 'omega' ? 3 : 0)) *
+              essenceMult
+          )
+        ) +
         (this.hasRelic('alchemist_orb') ? 2 : 0) +
         (this.hasRelic('star_compass') ? 1 : 0);
       this.save.chaosEssence = (this.save.chaosEssence || 0) + essenceGain;
@@ -4296,15 +4819,20 @@ export class SpinMasterEngine {
         this.modifier === 'pure_chaos' ||
         this.save.tree.coin_magnet >= 4 ||
         this.hasRelic('gold_magnet') ||
+        this.hasRelic('hyper_magnet') ||
         this.save.equippedDrones.includes('drone_gold') ||
         this.midasLeft > 0;
       this.pools.spawnCoin(en.x, en.y, reward, false, autoMag);
       const baseCrystalChance =
         this.modifier === 'total_eclipse' || this.modifier === 'pure_chaos'
           ? 0.09
-          : this.save.selectedWorld === 'eclipse' || this.save.selectedWorld === 'abyss' || this.save.selectedWorld === 'omega_rift'
+          : this.save.selectedWorld === 'eclipse' ||
+            this.save.selectedWorld === 'abyss' ||
+            this.save.selectedWorld === 'omega_rift' ||
+            this.save.selectedWorld === 'celestial_forge' ||
+            this.save.selectedWorld === 'singularity_core'
           ? 0.065
-          : en.type === 'colossus'
+          : en.type === 'colossus' || en.type === 'juggernaut'
           ? 0.35
           : 0.04;
       if (Math.random() < baseCrystalChance * luckBoost) {
@@ -4325,6 +4853,11 @@ export class SpinMasterEngine {
         const dropPool: PickupType[] = ['fury', 'haste', 'midas', 'crit_core', 'aegis', 'nuke', 'chrono', 'nutrient', 'clone', 'vamp', 'chaos_orb', 'freeze_all'];
         this.pools.spawnPickup(en.x, en.y, dropPool[Math.floor(Math.random() * dropPool.length)]);
       }
+    }
+
+    if ((this.activeCards.card_void_burst || 0) > 0) {
+      const cardMasterMult = 1 + (this.save.enhances.card_master || 0) * 0.15;
+      this.triggerExplosion(en.x, en.y, 74, Math.round(this.getSkillPower() * 28 * cardMasterMult), true);
     }
 
     if (en.type === 'explosive' || (en.isElite && en.eliteAffix === 'explosive') || this.modifier === 'overheat') {
@@ -4413,10 +4946,16 @@ export class SpinMasterEngine {
     this.stats.coinsEarned += bonusCoins;
 
     if (
-      (this.save.difficulty === 'shuttle' || this.save.difficulty === 'chaos' || this.save.difficulty === 'omega') &&
+      (this.save.difficulty === 'shuttle' ||
+        this.save.difficulty === 'chaos' ||
+        this.save.difficulty === 'omega' ||
+        this.save.difficulty === 'impossible') &&
       !this.save.unlockedAchievements.includes('shuttle_clear')
     ) {
       this.save.unlockedAchievements.push('shuttle_clear');
+    }
+    if (this.save.difficulty === 'impossible' && !this.save.unlockedAchievements.includes('impossible_clear')) {
+      this.save.unlockedAchievements.push('impossible_clear');
     }
 
     if (this.mode === 'daily') {
@@ -4470,13 +5009,21 @@ export class SpinMasterEngine {
       return;
     }
 
-    if (this.stage % 3 === 0 || this.mode === 'bossrush' || this.mode === 'chaos' || this.save.difficulty === 'omega') {
-      this.save.crystals += 1;
-      this.stats.crystalsEarned += 1;
+    if (
+      this.stage % 3 === 0 ||
+      this.mode === 'bossrush' ||
+      this.mode === 'chaos' ||
+      this.save.difficulty === 'omega' ||
+      this.save.difficulty === 'impossible'
+    ) {
+      const cBonus = this.save.difficulty === 'impossible' ? 2 : 1;
+      this.save.crystals += cBonus;
+      this.stats.crystalsEarned += cBonus;
     }
-    if (this.mode === 'chaos' || this.save.difficulty === 'omega') {
-      this.save.chaosEssence = (this.save.chaosEssence || 0) + 2;
-      this.stats.essenceEarned += 2;
+    if (this.mode === 'chaos' || this.save.difficulty === 'omega' || this.save.difficulty === 'impossible') {
+      const eBonus = this.save.difficulty === 'impossible' ? 4 : 2;
+      this.save.chaosEssence = (this.save.chaosEssence || 0) + eBonus;
+      this.stats.essenceEarned += eBonus;
     }
 
     this.finalizeRunStats();
@@ -4704,7 +5251,10 @@ export class SpinMasterEngine {
       p.x += p.vx * dt * stasisMult;
       p.y += p.vy * dt * stasisMult;
       if (Math.hypot(p.x - this.playerX, p.y - this.playerY) <= CORE_RADIUS + p.radius * 0.65) {
-        const reflectProb = (this.hasRelic('aether_mirror') ? 0.18 : 0) + (this.hasRelic('mirror_shield') ? 0.3 : 0);
+        const reflectProb =
+          (this.hasRelic('aether_mirror') ? 0.18 : 0) +
+          (this.hasRelic('mirror_shield') ? 0.3 : 0) +
+          (this.hasRelic('omega_mirror') ? 0.25 : 0);
         if (reflectProb > 0 && Math.random() < reflectProb) {
           const ang = Math.atan2(-p.vy, -p.vx);
           this.pools.spawnPhantom(this.playerX, this.playerY, Math.cos(ang) * 380, Math.sin(ang) * 380, this.getSkillPower() * 32, '#2dd4bf', 2);
@@ -4787,7 +5337,8 @@ export class SpinMasterEngine {
       110 +
       this.save.tree.coin_magnet * 26 +
       (this.modifier === 'magnetic_field' ? 240 : 0) +
-      (this.hasRelic('gold_magnet') ? 140 : 0);
+      (this.hasRelic('gold_magnet') ? 140 : 0) +
+      (this.hasRelic('hyper_magnet') ? 220 : 0);
     for (const c of this.pools.coins) {
       if (!c.active) continue;
       c.life -= dt;
@@ -4799,7 +5350,7 @@ export class SpinMasterEngine {
       const dx = this.playerX - c.x;
       const dy = this.playerY - c.y;
       const dist = Math.hypot(dx, dy) || 1;
-      if (dist < magDist || c.life < 4.5 || this.midasLeft > 0) c.magnetized = true;
+      if (dist < magDist || c.life < 4.5 || this.midasLeft > 0 || this.hasRelic('hyper_magnet')) c.magnetized = true;
 
       if (c.magnetized) {
         const spd = 430;
@@ -4899,6 +5450,14 @@ export class SpinMasterEngine {
         return '#f97316';
       case 'bomber':
         return '#e11d48';
+      case 'juggernaut':
+        return '#dc2626';
+      case 'phantom_ace':
+        return '#38bdf8';
+      case 'void_leech':
+        return '#a855f7';
+      case 'prism_knight':
+        return '#22d3ee';
       case 'boss':
         return '#f43f5e';
       default:
@@ -4948,7 +5507,62 @@ export class SpinMasterEngine {
     this.drawTacticalFog(ctx);
     this.drawDamageVignette(ctx);
     this.drawFloatingTexts(ctx);
+    if (this.save.settings.showHitboxes) {
+      this.drawDebugHitboxes(ctx);
+    }
 
+    ctx.restore();
+  }
+
+  private drawDebugHitboxes(ctx: CanvasRenderingContext2D): void {
+    const blades = this.getActiveBladePoints();
+    ctx.save();
+
+    // 1. Core player hitbox
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.95)';
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.15)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(this.playerX, this.playerY, CORE_RADIUS, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 2. Blade physical capsule hitboxes
+    ctx.lineCap = 'round';
+    for (let b = 0; b < blades.length; b++) {
+      const bl = blades[b];
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.38)';
+      ctx.lineWidth = bl.thickness * 2;
+      ctx.beginPath();
+      ctx.moveTo(bl.tailX, bl.tailY);
+      ctx.lineTo(bl.tipX, bl.tipY);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(bl.tailX, bl.tailY);
+      ctx.lineTo(bl.tipX, bl.tipY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(bl.tipX, bl.tipY, 2.5, 0, Math.PI * 2);
+      ctx.arc(bl.tailX, bl.tailY, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3. Enemy hitboxes
+    for (let i = 0; i < this.enemies.length; i++) {
+      const en = this.enemies[i];
+      ctx.strokeStyle = en.type === 'boss' ? 'rgba(244, 63, 94, 0.95)' : 'rgba(251, 113, 133, 0.75)';
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.1)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(en.x, en.y, en.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -5424,11 +6038,12 @@ export class SpinMasterEngine {
 
   private drawRingsAndTracks(ctx: CanvasRenderingContext2D): void {
     const firstDisabledIdx = this.save.rings.findIndex((rg) => !rg.enabled);
+    const ringSpread = this.save.settings.ringSpread ?? 0.35;
     const orbitScale = this.getOrbitScale();
     for (let r = 0; r < this.save.rings.length; r++) {
       const ring = this.save.rings[r];
       if (!ring.enabled && r !== firstDisabledIdx) continue;
-      const radius = getRingArenaRadius(r, this.save.rings) * ring.radiusScale * orbitScale;
+      const radius = getRingArenaRadius(r, this.save.rings, ringSpread) * ring.radiusScale * orbitScale;
       ctx.save();
       ctx.beginPath();
       ctx.arc(this.playerX, this.playerY, radius, 0, Math.PI * 2);
@@ -5487,14 +6102,18 @@ export class SpinMasterEngine {
   }
 
   private drawBlades(ctx: CanvasRenderingContext2D): void {
-    const bladeScale = getRingBladeScale(this.save.rings);
+    const ringSpread = this.save.settings.ringSpread ?? 0.35;
+    const bladeScale = getRingBladeScale(this.save.rings, ringSpread);
     const orbitScale = this.getOrbitScale();
     for (let r = 0; r < this.save.rings.length; r++) {
       const ring = this.save.rings[r];
       if (!ring.enabled) continue;
       const def = BLADE_DEFS[ring.bladeType];
-      const totalCount = Math.min(8, ring.count + this.runUpgrades.blades + (this.activeCards.card_extra_blade || 0));
-      const radius = getRingArenaRadius(r, this.save.rings) * ring.radiusScale * orbitScale + (ring.bladeType === 'orbit' ? 14 * bladeScale : 0);
+      const totalCount = Math.min(
+        10,
+        ring.count + this.runUpgrades.blades + (this.activeCards.card_extra_blade || 0) + (this.activeCards.card_hyper_blade || 0) * 2
+      );
+      const radius = getRingArenaRadius(r, this.save.rings, ringSpread) * ring.radiusScale * orbitScale + (ring.bladeType === 'orbit' ? 14 * bladeScale : 0);
       const dir = ring.direction === 'cw' ? 1 : -1;
 
       // Layered high-polish tapered ribbon trails
@@ -5558,6 +6177,12 @@ export class SpinMasterEngine {
           else if (ring.bladeType === 'blood_scythe') this.drawBloodScytheBlade(ctx, def.color, def.edge, def.glow);
           else if (ring.bladeType === 'quantum_disc') this.drawQuantumDiscBlade(ctx, def.color, def.edge, def.glow);
           else if (ring.bladeType === 'infinity_blade') this.drawInfinityBlade(ctx, def.color, def.edge, def.glow);
+          else if (ring.bladeType === 'nova_core') this.drawNovaCoreBlade(ctx, def.color, def.edge, def.glow);
+          else if (ring.bladeType === 'rift_edge') this.drawRiftEdgeBlade(ctx, def.color, def.edge, def.glow);
+          else if (ring.bladeType === 'pulse_glaive') this.drawPulseGlaiveBlade(ctx, def.color, def.edge, def.glow);
+          else if (ring.bladeType === 'dragon_fang') this.drawDragonFangBlade(ctx, def.color, def.edge, def.glow);
+          else if (ring.bladeType === 'astral_lance') this.drawAstralLanceBlade(ctx, def.color, def.edge, def.glow);
+          else if (ring.bladeType === 'hyper_zenith') this.drawHyperZenithBlade(ctx, def.color, def.edge, def.glow);
         }
         ctx.restore();
       }
@@ -6100,6 +6725,135 @@ export class SpinMasterEngine {
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.arc(3, 0, 3.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  private drawNovaCoreBlade(ctx: CanvasRenderingContext2D, color: string, edge: string, glow: string): void {
+    ctx.fillStyle = `${glow}46`;
+    ctx.beginPath();
+    ctx.arc(0, 0, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.moveTo(28, 0);
+    ctx.lineTo(6, -11);
+    ctx.lineTo(-14, -7);
+    ctx.lineTo(-9, 0);
+    ctx.lineTo(-14, 7);
+    ctx.lineTo(6, 11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(4, 0, 4.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  private drawRiftEdgeBlade(ctx: CanvasRenderingContext2D, color: string, edge: string, glow: string): void {
+    ctx.fillStyle = `${glow}44`;
+    ctx.beginPath();
+    ctx.arc(0, 0, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1e0b36';
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(27, -2);
+    ctx.quadraticCurveTo(3, -15, -18, -5);
+    ctx.lineTo(-10, 0);
+    ctx.lineTo(-18, 7);
+    ctx.quadraticCurveTo(6, 13, 27, -2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.fillRect(-6, -1.5, 20, 3);
+  }
+
+  private drawPulseGlaiveBlade(ctx: CanvasRenderingContext2D, color: string, edge: string, glow: string): void {
+    ctx.strokeStyle = glow;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 15, -1.1, 1.1);
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(30, 0);
+    ctx.lineTo(2, -9.5);
+    ctx.lineTo(-18, 0);
+    ctx.lineTo(2, 9.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  private drawDragonFangBlade(ctx: CanvasRenderingContext2D, color: string, edge: string, glow: string): void {
+    ctx.fillStyle = `${glow}46`;
+    ctx.beginPath();
+    ctx.arc(0, 0, 19, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(29, -4);
+    ctx.quadraticCurveTo(10, -14, -18, -5);
+    ctx.lineTo(-9, 1);
+    ctx.lineTo(-14, 10);
+    ctx.quadraticCurveTo(9, 10, 29, -4);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  private drawAstralLanceBlade(ctx: CanvasRenderingContext2D, color: string, edge: string, glow: string): void {
+    ctx.fillStyle = `${glow}48`;
+    ctx.beginPath();
+    ctx.ellipse(4, 0, 26, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.moveTo(32, 0);
+    ctx.lineTo(4, -8);
+    ctx.lineTo(-20, 0);
+    ctx.lineTo(4, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(7, 0, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  private drawHyperZenithBlade(ctx: CanvasRenderingContext2D, _color: string, edge: string, _glow: string): void {
+    const hue = (this.worldTime * 310) % 360;
+    const dyn = `hsl(${hue}, 96%, 68%)`;
+    ctx.fillStyle = `hsla(${hue}, 96%, 60%, 0.45)`;
+    ctx.beginPath();
+    ctx.arc(0, 0, 23, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = dyn;
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(33, 0);
+    ctx.lineTo(6, -14);
+    ctx.lineTo(-21, -7);
+    ctx.lineTo(-11, 0);
+    ctx.lineTo(-21, 7);
+    ctx.lineTo(6, 14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(4, 0, 4.5, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -6683,6 +7437,69 @@ export class SpinMasterEngine {
         ctx.beginPath();
         ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
         ctx.fill();
+      } else if (en.type === 'juggernaut') {
+        ctx.fillStyle = '#450a0a';
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 3.8;
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const a = (Math.PI * 2 * k) / 8;
+          if (k === 0) ctx.moveTo(Math.cos(a) * en.radius, Math.sin(a) * en.radius);
+          else ctx.lineTo(Math.cos(a) * en.radius, Math.sin(a) * en.radius);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        if (en.shieldHp > 0) {
+          ctx.strokeStyle = '#fca5a5';
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.arc(0, 0, en.radius + 5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      } else if (en.type === 'phantom_ace') {
+        ctx.fillStyle = '#082f49';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(en.radius + 4, 0);
+        ctx.lineTo(-en.radius, -en.radius * 0.78);
+        ctx.lineTo(-en.radius * 0.4, 0);
+        ctx.lineTo(-en.radius, en.radius * 0.78);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (en.type === 'void_leech') {
+        ctx.fillStyle = '#2e1065';
+        ctx.strokeStyle = '#a855f7';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, en.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#f0abfc';
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (en.type === 'prism_knight') {
+        ctx.fillStyle = '#083344';
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(0, -en.radius);
+        ctx.lineTo(en.radius, 0);
+        ctx.lineTo(0, en.radius);
+        ctx.lineTo(-en.radius, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        if (en.shieldHp > 0) {
+          ctx.strokeStyle = '#a5f3fc';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(0, 0, en.radius + 4, 0, Math.PI * 2);
+          ctx.stroke();
+        }
       } else if (en.type === 'boss') {
         // Multi-segmented boss silhouette with glowing eyes & inner ring
         ctx.beginPath();
@@ -6739,7 +7556,9 @@ export class SpinMasterEngine {
 
       // Crisp visible HP number directly on every enemy
       const hpText =
-        en.hp >= 1_000_000
+        en.hp >= 1_000_000_000
+          ? `${(en.hp / 1_000_000_000).toFixed(1)}B`
+          : en.hp >= 1_000_000
           ? `${(en.hp / 1_000_000).toFixed(1)}M`
           : en.hp >= 10_000
           ? `${Math.round(en.hp / 1000)}k`
@@ -7062,6 +7881,8 @@ export class SpinMasterEngine {
       lang: this.save.settings.lang,
       autoSkills: !!this.save.settings.autoSkills,
       tutorialSeen: !!this.save.settings.tutorialSeen,
+      ringSpread: this.save.settings.ringSpread ?? 0.35,
+      showHitboxes: !!this.save.settings.showHitboxes,
       rank: getComboRank(this.stats.currentStreak),
       storyChapterId: this.storyChapterId,
       rushTimeLeft: this.rushTimeLeft,
@@ -7092,7 +7913,11 @@ export class SpinMasterEngine {
         laser: { ...this.skills.laser },
         chrono: { ...this.skills.chrono },
         meteor: { ...this.skills.meteor },
+        prismbeam: { ...this.skills.prismbeam },
+        overlord: { ...this.skills.overlord },
       },
+      fnfUnlocked: !!this.save.fnfUnlocked,
+      fnfBestScore: this.save.fnfBestScore || 0,
       synergyWindowLeft: this.synergyWindowLeft,
       lastSkillId: this.lastSkillId,
       banner: this.banner,

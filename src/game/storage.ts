@@ -127,6 +127,10 @@ export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined)
     drone_nova: num(parsed.droneLevels?.drone_nova, 1, 1),
     drone_vamp: num(parsed.droneLevels?.drone_vamp, 1, 1),
     drone_gold: num(parsed.droneLevels?.drone_gold, 1, 1),
+    drone_plasma: num(parsed.droneLevels?.drone_plasma, 1, 1),
+    drone_sniper: num(parsed.droneLevels?.drone_sniper, 1, 1),
+    drone_shield: num(parsed.droneLevels?.drone_shield, 1, 1),
+    drone_chaos: num(parsed.droneLevels?.drone_chaos, 1, 1),
   };
 
   const storyRaw = parsed.story;
@@ -202,7 +206,8 @@ export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined)
       parsed.difficulty === 'normal' ||
       parsed.difficulty === 'shuttle' ||
       parsed.difficulty === 'chaos' ||
-      parsed.difficulty === 'omega'
+      parsed.difficulty === 'omega' ||
+      parsed.difficulty === 'impossible'
         ? parsed.difficulty
         : defaults.difficulty,
     selectedSkin: parsed.selectedSkin && parsed.selectedSkin in SKIN_DEFS ? parsed.selectedSkin : defaults.selectedSkin,
@@ -255,6 +260,8 @@ export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined)
     totalCardsPicked: num(parsed.totalCardsPicked, 0),
     story,
     daily,
+    fnfUnlocked: Boolean(parsed.fnfUnlocked),
+    fnfBestScore: num(parsed.fnfBestScore, 0),
     settings: {
       muted: Boolean(parsed.settings?.muted ?? defaults.settings.muted),
       vibration: Boolean(parsed.settings?.vibration ?? defaults.settings.vibration),
@@ -270,6 +277,11 @@ export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined)
           : defaults.settings.lang,
       autoSkills: Boolean(parsed.settings?.autoSkills ?? false),
       tutorialSeen: Boolean(parsed.settings?.tutorialSeen ?? false),
+      ringSpread:
+        typeof parsed.settings?.ringSpread === 'number' && !Number.isNaN(parsed.settings.ringSpread)
+          ? Math.max(0, Math.min(1, parsed.settings.ringSpread))
+          : defaults.settings.ringSpread ?? 0.35,
+      showHitboxes: Boolean(parsed.settings?.showHitboxes ?? false),
     },
   };
 }

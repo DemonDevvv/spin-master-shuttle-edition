@@ -1,5 +1,5 @@
 import { ArrowRight, BookOpen, Coins, Home, Play, RotateCcw, Star, Trophy, Wrench } from 'lucide-react';
-import { DIFFICULTY_DEFS, WORLD_DEFS } from '../game/config';
+import { DIFFICULTY_DEFS, formatCompactCoins, WORLD_DEFS } from '../game/config';
 import { getDict } from '../game/i18n';
 import { HudSnapshot } from '../game/types';
 
@@ -64,12 +64,12 @@ export function EndModal({
   };
 
   const statRows = [
-    { label: 'DPS medio', value: String(hud.stats.dps) },
+    { label: 'DPS medio', value: formatCompactCoins(hud.stats.dps).replace(/g$/, '') },
     { label: 'Críticos', value: String(hud.stats.crits) },
     { label: 'Mejor racha', value: String(hud.stats.bestStreak) },
     { label: 'Sobrecargas', value: String(hud.stats.shuttleBurstsUsed) },
     { label: 'Sinergias', value: String(hud.stats.synergiesTriggered) },
-    { label: 'Oro ganado', value: String(hud.stats.coinsEarned) },
+    { label: 'Oro ganado', value: formatCompactCoins(hud.stats.coinsEarned).replace(/g$/, '') },
     { label: 'Élites', value: String(hud.stats.elitesKilled) },
     { label: 'Ev. Caos', value: String(hud.stats.chaosEventsTriggered) },
     { label: 'Esencia', value: String(hud.stats.essenceEarned) },
@@ -101,8 +101,8 @@ export function EndModal({
           </p>
           <p className="mt-0.5 text-[11px] text-sky-300/70 tabular-nums">
             {hud.mode === 'infinite' || isRush
-              ? `${t.scoreLabel}: ${hud.stats.score} · ${t.recordLabel} ${hud.bestScore[hud.mode]}`
-              : `${t.scoreLabel}: ${hud.stats.score} · ${t.recordLabel} ${hud.bestStage[hud.mode]}`}
+              ? `${t.scoreLabel}: ${formatCompactCoins(hud.stats.score).replace(/g$/, '')} · ${t.recordLabel} ${formatCompactCoins(hud.bestScore[hud.mode]).replace(/g$/, '')}`
+              : `${t.scoreLabel}: ${formatCompactCoins(hud.stats.score).replace(/g$/, '')} · ${t.recordLabel} ${hud.bestStage[hud.mode]}`}
           </p>
         </div>
 

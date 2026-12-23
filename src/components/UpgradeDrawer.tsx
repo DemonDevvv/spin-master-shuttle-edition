@@ -109,10 +109,12 @@ interface UpgradeDrawerProps {
   onSetLang: (lang: LangCode) => void;
   onOptimizeRings: () => void;
   onToggleAutoSkills: () => void;
+  onSetRingSpread: (spread: number) => void;
+  onToggleShowHitboxes: () => void;
 }
 
 const RUN_UPGRADES: { id: keyof RunUpgrades; label: string; stat: string; max?: number }[] = [
-  { id: 'damage', label: 'Furia', stat: '+20% daño temporal' },
+  { id: 'damage', label: 'Furia', stat: '+15% daño temporal' },
   { id: 'speed', label: 'Turbo RPM', stat: '+14% giro temporal' },
   { id: 'blades', label: 'Hojas Extra', stat: '+1 por anillo' },
   { id: 'crit', label: 'Precisión', stat: '+4.5% prob. crítico' },
@@ -160,6 +162,8 @@ export function UpgradeDrawer({
   onSetLang,
   onOptimizeRings,
   onToggleAutoSkills,
+  onSetRingSpread,
+  onToggleShowHitboxes,
 }: UpgradeDrawerProps) {
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmAscend, setConfirmAscend] = useState(false);
@@ -235,7 +239,7 @@ export function UpgradeDrawer({
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-[11px] tabular-nums">
               <span className="flex items-center gap-1 font-bold text-amber-300">
                 <Coins className="w-3.5 h-3.5" />
-                {hud.coins}
+                {formatCompactCoins(hud.coins).replace(/g$/, '')}
               </span>
               <span className="flex items-center gap-1 font-bold text-violet-300">
                 <Diamond className="w-3.5 h-3.5" />
@@ -346,7 +350,7 @@ export function UpgradeDrawer({
                 <div className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border border-cyan-400/40 bg-[#0d2852]">
                   <div>
                     <div className="text-xs font-black text-white">Núcleo · Nivel {hud.coreLevel}</div>
-                    <div className="text-[10.5px] text-cyan-200/85">Daño base permanente (+14% por nivel)</div>
+                    <div className="text-[10.5px] text-cyan-200/85">Daño base permanente (+12% por nivel)</div>
                   </div>
                   <button
                     type="button"
@@ -357,7 +361,7 @@ export function UpgradeDrawer({
                     }`}
                   >
                     <Coins className="w-3.5 h-3.5" />
-                    {coreCost}
+                    {formatCompactCoins(coreCost).replace(/g$/, '')}
                   </button>
                 </div>
 
@@ -401,7 +405,7 @@ export function UpgradeDrawer({
                         ) : (
                           <>
                             {node.currency === 'coins' ? <Coins className="w-3 h-3" /> : <Diamond className="w-3 h-3" />}
-                            {cost}
+                            {node.currency === 'coins' ? formatCompactCoins(cost).replace(/g$/, '') : cost}
                           </>
                         )}
                       </button>
@@ -485,7 +489,7 @@ export function UpgradeDrawer({
                       Ascensión · Nivel {hud.ascensions}
                     </div>
                     <div className="text-[10px] text-slate-300/85 leading-snug mt-0.5">
-                      Multiplicador permanente +{hud.ascensions * 15}% daño y oro. Reinicia monedas, nivel de núcleo y mejoras de oro a cambio de Esencia.
+                      Multiplicador permanente +{hud.ascensions * 12}% daño y oro. Reinicia monedas, nivel de núcleo y mejoras de oro a cambio de Esencia.
                     </div>
                   </div>
                   <span className="shrink-0 rounded-lg bg-fuchsia-500/20 border border-fuchsia-400/40 px-2 py-1 text-[10.5px] font-black text-fuchsia-200 tabular-nums">
@@ -504,7 +508,7 @@ export function UpgradeDrawer({
                     }`}
                   >
                     <Sparkles className="w-3.5 h-3.5" />
-                    {hud.canAscend ? `Ascender (+${hud.ascendEssenceReward} Esencia)` : 'Requiere Stage 10, Caos 6 o Núcleo 5'}
+                    {hud.canAscend ? `Ascender (+${hud.ascendEssenceReward} Esencia)` : 'Requiere Stage 22, Caos 12 o Núcleo 9'}
                   </button>
                 ) : (
                   <div className="grid grid-cols-2 gap-2">
@@ -550,7 +554,7 @@ export function UpgradeDrawer({
                       <div className="text-[10.5px] font-bold text-amber-200 truncate">
                         Sinergias ({activeSynCount}/{RING_SYNERGY_ORDER.length})
                         {activeSynCount >= 2 ? (
-                          <span className="ml-1 text-[9px] text-emerald-300">· +25% daño +10% Sh.</span>
+                          <span className="ml-1 text-[9px] text-emerald-300">· +22% daño +10% Sh.</span>
                         ) : activeSynCount === 1 ? (
                           <span className="ml-1 text-[9px] text-cyan-300">· +10% daño</span>
                         ) : null}
@@ -588,7 +592,7 @@ export function UpgradeDrawer({
                       const statusText = active
                         ? 'Activa'
                         : !hasA || !hasB
-                        ? `${BLADE_DEFS[missingBlade!].unlockCost}g`
+                        ? formatCompactCoins(BLADE_DEFS[missingBlade!].unlockCost)
                         : !ring2Open
                         ? 'A2'
                         : 'Usar';
@@ -658,11 +662,85 @@ export function UpgradeDrawer({
                   ))}
                 </div>
 
+                {/* Ring Spread Slider (1 anillo / 62px a 30 anillos / 270px) + Calibrated Hitbox Toggle */}
+                <div className="rounded-xl border border-sky-400/30 bg-[#091b38] p-2 space-y-1.5">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[10.5px] font-black text-sky-200">
+                      Tamaño de Anillos (1 a 30)
+                    </span>
+                    <span className="text-[9.5px] font-extrabold text-amber-300 tabular-nums">
+                      {hud.ringSpread <= 0.02
+                        ? '1 Anillo (Mega Compacto)'
+                        : hud.ringSpread >= 0.98
+                        ? '30 Anillos (Ultra Expandido)'
+                        : `${Math.round(1 + hud.ringSpread * 29)} Anillos (${Math.round(64 + hud.ringSpread * 206)}px)`}
+                    </span>
+                  </div>
+
+                  {/* Slider bar */}
+                  <div className="space-y-1">
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      value={hud.ringSpread ?? 0.35}
+                      onChange={(e) => onSetRingSpread(parseFloat(e.target.value))}
+                      className="w-full accent-sky-400 h-1.5 rounded-lg bg-slate-800 cursor-pointer"
+                    />
+                    <div className="flex justify-between text-[8px] text-slate-400 font-bold px-0.5">
+                      <span>1 Anillo (62px)</span>
+                      <span>Equilibrado (~136px)</span>
+                      <span>30 Anillos (270px)</span>
+                    </div>
+                  </div>
+
+                  {/* Preset buttons + Hitbox toggle */}
+                  <div className="grid grid-cols-5 gap-1 pt-0.5">
+                    {[
+                      { label: '1 Anillo', val: 0 },
+                      { label: 'Compacto', val: 0.35 },
+                      { label: 'Amplio', val: 0.65 },
+                      { label: '30 Anillos', val: 1.0 },
+                    ].map((p) => {
+                      const active = Math.abs((hud.ringSpread ?? 0.35) - p.val) < 0.05;
+                      return (
+                        <button
+                          key={p.label}
+                          type="button"
+                          onClick={() => onSetRingSpread(p.val)}
+                          className={`py-1 rounded text-[8.5px] font-bold cursor-pointer transition-colors ${
+                            active
+                              ? 'bg-sky-400 text-slate-950 font-black'
+                              : 'bg-[#0f2a56] text-sky-200/90 hover:text-white border border-sky-400/20'
+                          }`}
+                        >
+                          {p.label}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={onToggleShowHitboxes}
+                      title="Muestra u oculta las cajas de colisión y cápsulas de corte en tiempo real"
+                      className={`py-1 rounded text-[8.5px] font-bold cursor-pointer transition-colors border ${
+                        hud.showHitboxes
+                          ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200 font-black'
+                          : 'border-slate-700 bg-[#071328] text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {hud.showHitboxes ? 'Hitbox ON' : 'Ver Hitbox'}
+                    </button>
+                  </div>
+                </div>
+
                 {/* Compact 12-Ring Selector Grid */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between px-0.5 text-[10.5px] font-bold text-sky-200/85">
                     <span>Anillos ({unlockedRingsCount}/{hud.rings.length}) · x3 coste/anillo</span>
-                    <span className="text-slate-400 text-[9.5px]">Compactados en arena</span>
+                    <span className="text-slate-400 text-[9.5px]">
+                      {hud.ringSpread <= 0.05 ? 'Modo 1 Anillo' : hud.ringSpread >= 0.95 ? 'Modo 30 Anillos' : 'Tamaño regulable'}
+                    </span>
                   </div>
                   <div className="grid grid-cols-4 gap-1">
                     {hud.rings.map((ring, rIdx) => {
@@ -773,7 +851,7 @@ export function UpgradeDrawer({
                           }`}
                         >
                           <Plus className="w-3 h-3" />
-                          {activeRing.count >= 6 ? 'MAX' : `${activeExtraCost}g`}
+                          {activeRing.count >= 6 ? 'MAX' : formatCompactCoins(activeExtraCost)}
                         </button>
                       </div>
                     )}
@@ -834,7 +912,7 @@ export function UpgradeDrawer({
                               unlocked ? 'text-sky-200/80' : canUnlock ? 'text-amber-300' : 'text-slate-500'
                             }`}
                           >
-                            {unlocked ? `N${lvl}` : `${def.unlockCost}g`}
+                            {unlocked ? `N${lvl}` : formatCompactCoins(def.unlockCost)}
                           </div>
                         </button>
                       );
@@ -859,7 +937,7 @@ export function UpgradeDrawer({
                       </div>
                       <p className="text-[9.5px] text-slate-200/90 leading-snug">{inspectedDef.desc}</p>
                       <div className="mt-0.5 flex flex-wrap gap-x-2.5 text-[9px] font-bold text-sky-200/85 tabular-nums">
-                        <span>Daño: {Math.round(inspectedDef.baseDmg * (1 + (inspectedLvl - 1) * 0.16))}</span>
+                        <span>Daño: {Math.round(inspectedDef.baseDmg * (1 + (inspectedLvl - 1) * 0.15))}</span>
                         <span>Alcance: {inspectedDef.reach}px</span>
                         <span>{(1 / inspectedDef.hitCd).toFixed(1)}/s</span>
                       </div>
@@ -876,7 +954,7 @@ export function UpgradeDrawer({
                         }`}
                       >
                         <Lock className="w-3 h-3" />
-                        {inspectedDef.unlockCost}g
+                        {formatCompactCoins(inspectedDef.unlockCost)}
                       </button>
                     ) : (
                       <div className="flex items-center gap-1 shrink-0">
@@ -891,7 +969,7 @@ export function UpgradeDrawer({
                           }`}
                         >
                           <Coins className="w-3 h-3" />
-                          {inspectedUpgradeCost}
+                          {formatCompactCoins(inspectedUpgradeCost).replace(/g$/, '')}
                         </button>
                         <button
                           type="button"
@@ -963,7 +1041,7 @@ export function UpgradeDrawer({
                                   : 'bg-slate-800 text-slate-500 cursor-not-allowed'
                               }`}
                             >
-                              ↑{upgCost}g
+                              ↑{formatCompactCoins(upgCost)}
                             </button>
                           )}
                           <button
@@ -986,7 +1064,9 @@ export function UpgradeDrawer({
                               ? tr.droneEquipped
                               : unlocked
                               ? tr.droneEquip
-                              : `${def.cost}${def.currency === 'coins' ? 'g' : '♦'}`}
+                              : def.currency === 'coins'
+                              ? formatCompactCoins(def.cost)
+                              : `${def.cost}♦`}
                           </button>
                         </div>
                       </div>
@@ -1224,7 +1304,7 @@ export function UpgradeDrawer({
                               <span className="text-sky-300">Usar</span>
                             ) : (
                               <span className={def.currency === 'coins' ? 'text-amber-300' : 'text-violet-300'}>
-                                {def.cost}{def.currency === 'coins' ? 'g' : '♦'}
+                                {def.currency === 'coins' ? formatCompactCoins(def.cost) : `${def.cost}♦`}
                               </span>
                             )}
                           </span>

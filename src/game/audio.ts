@@ -288,6 +288,16 @@ class SynthAudioEngine {
       this.tone(240, 58, 0.28, 'sawtooth', 0.085);
       this.tone(120, 44, 0.34, 'sine', 0.14, 0.04);
       this.noiseBurst(1400, 'bandpass', 1.0, 0.26, 0.11);
+    } else if (skill === 'prismbeam') {
+      this.tone(660, 1760, 0.24, 'triangle', 0.09);
+      this.tone(990, 2240, 0.28, 'sine', 0.075, 0.03);
+      this.tone(1320, 520, 0.26, 'sawtooth', 0.055, 0.07);
+      this.noiseBurst(5400, 'highpass', 1.8, 0.24, 0.08);
+    } else if (skill === 'overlord') {
+      this.tone(146.83, 293.66, 0.36, 'sawtooth', 0.09);
+      this.tone(220, 440, 0.34, 'triangle', 0.085, 0.04);
+      this.tone(329.63, 659.25, 0.32, 'sine', 0.07, 0.09);
+      this.noiseBurst(1600, 'bandpass', 1.3, 0.3, 0.095);
     } else {
       // Crystalline shield dome
       this.tone(329.63, 659.25, 0.28, 'sine', 0.095);
@@ -318,6 +328,15 @@ class SynthAudioEngine {
       this.tone(1760, 880, 0.36, 'sine', 0.1);
       this.tone(1174.66, 587.33, 0.34, 'triangle', 0.085, 0.05);
       this.noiseBurst(5000, 'highpass', 1.8, 0.3, 0.08);
+    } else if (synergy === 'apocalypse') {
+      this.tone(130, 38, 0.52, 'sawtooth', 0.14);
+      this.tone(260, 980, 0.44, 'triangle', 0.1, 0.04);
+      this.tone(1760, 520, 0.36, 'sine', 0.085, 0.1);
+      this.noiseBurst(2200, 'bandpass', 1.2, 0.5, 0.16);
+    } else if (synergy === 'genesis') {
+      const chord = [392, 493.88, 587.33, 783.99, 1174.66];
+      chord.forEach((f, i) => this.tone(f, f * 1.15, 0.34, 'sine', 0.08, i * 0.045));
+      this.noiseBurst(4200, 'highpass', 1.5, 0.36, 0.1);
     } else {
       this.tone(1568, 440, 0.3, 'triangle', 0.11);
       this.tone(2093, 1046, 0.26, 'sine', 0.085, 0.04);
@@ -444,6 +463,69 @@ class SynthAudioEngine {
 
   playError(): void {
     this.tone(210, 128, 0.095, 'square', 0.038);
+  }
+
+  playFnfNote(freq: number, duration = 0.14, isOpponent = false): void {
+    const wave: OscillatorType = isOpponent ? 'sawtooth' : 'square';
+    const pan = isOpponent ? -0.35 : 0.35;
+    this.tone(freq * 0.985, freq, duration, wave, isOpponent ? 0.065 : 0.072, 0, pan);
+    this.tone(freq * 2, freq * 1.99, duration * 0.75, 'triangle', 0.03, 0.008, pan);
+  }
+
+  playFnfDrum(kind: 'kick' | 'snare' | 'hat'): void {
+    if (kind === 'kick') {
+      this.tone(138, 42, 0.16, 'sine', 0.16);
+    } else if (kind === 'snare') {
+      this.tone(210, 95, 0.09, 'triangle', 0.07);
+      this.noiseBurst(1900, 'bandpass', 0.9, 0.12, 0.095);
+    } else {
+      this.noiseBurst(6800, 'highpass', 2.2, 0.045, 0.05);
+    }
+  }
+
+  playFnfMiss(): void {
+    this.tone(155, 88, 0.16, 'sawtooth', 0.075, 0, 0.25);
+    this.noiseBurst(900, 'lowpass', 1.1, 0.12, 0.055);
+  }
+
+  playComboStinger(combo: number): void {
+    if (combo >= 500) {
+      this.tone(196, 98, 0.45, 'sawtooth', 0.12);
+      this.tone(523.25, 1046.5, 0.38, 'triangle', 0.11, 0.08);
+      this.tone(1318.5, 2637, 0.42, 'sine', 0.12, 0.16);
+      this.noiseBurst(3200, 'bandpass', 1.8, 0.35, 0.08, 0.05);
+    } else if (combo >= 200) {
+      this.tone(392, 784, 0.28, 'triangle', 0.1);
+      this.tone(587.33, 1174.66, 0.32, 'sine', 0.09, 0.07);
+      this.tone(880, 1760, 0.35, 'sine', 0.08, 0.14);
+    } else if (combo >= 100) {
+      this.tone(440, 880, 0.22, 'triangle', 0.085);
+      this.tone(659.25, 1318.5, 0.26, 'sine', 0.075, 0.06);
+    } else if (combo >= 50) {
+      this.tone(523.25, 783.99, 0.18, 'sine', 0.075);
+    }
+  }
+
+  playHeartbeat(): void {
+    this.tone(74, 38, 0.11, 'sine', 0.16);
+    this.tone(68, 34, 0.09, 'sine', 0.12, 0.14);
+  }
+
+  playAsteroidShatter(pan?: number): void {
+    this.tone(180, 48, 0.15, 'sawtooth', 0.08, 0, pan);
+    this.noiseBurst(1400, 'bandpass', 1.5, 0.14, 0.08, 0, pan);
+    this.tone(880, 1760, 0.12, 'triangle', 0.05, 0.04, pan);
+  }
+
+  playBossEntrance(): void {
+    this.tone(98, 49, 0.75, 'sawtooth', 0.18);
+    this.tone(146.83, 73.4, 0.65, 'sine', 0.15, 0.08);
+    this.noiseBurst(650, 'lowpass', 1.4, 0.55, 0.12, 0.04);
+  }
+
+  playScreenShockwave(): void {
+    this.tone(220, 35, 0.38, 'sine', 0.22);
+    this.noiseBurst(800, 'lowpass', 0.8, 0.32, 0.15);
   }
 }
 

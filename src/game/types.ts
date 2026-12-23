@@ -12,11 +12,25 @@ export type DroneId =
   | 'drone_repair'
   | 'drone_nova'
   | 'drone_vamp'
-  | 'drone_gold';
+  | 'drone_gold'
+  | 'drone_plasma'
+  | 'drone_sniper'
+  | 'drone_shield'
+  | 'drone_chaos';
 
-export type WorldId = 'cryo' | 'magma' | 'volt' | 'eclipse' | 'aether' | 'abyss' | 'chrono_city' | 'omega_rift';
+export type WorldId =
+  | 'cryo'
+  | 'magma'
+  | 'volt'
+  | 'eclipse'
+  | 'aether'
+  | 'abyss'
+  | 'chrono_city'
+  | 'omega_rift'
+  | 'celestial_forge'
+  | 'singularity_core';
 
-export type DifficultyId = 'relax' | 'normal' | 'shuttle' | 'chaos' | 'omega';
+export type DifficultyId = 'relax' | 'normal' | 'shuttle' | 'chaos' | 'omega' | 'impossible';
 
 export type GraphicsQuality = 'low' | 'standard' | 'ultra';
 
@@ -40,13 +54,37 @@ export type BladeType =
   | 'nova_star'
   | 'blood_scythe'
   | 'quantum_disc'
-  | 'infinity_blade';
+  | 'infinity_blade'
+  | 'nova_core'
+  | 'rift_edge'
+  | 'pulse_glaive'
+  | 'dragon_fang'
+  | 'astral_lance'
+  | 'hyper_zenith';
 
 export type RingDirection = 'cw' | 'ccw';
 
-export type SkillId = 'pulse' | 'overdrive' | 'storm' | 'vault' | 'blackhole' | 'laser' | 'chrono' | 'meteor';
+export type SkillId =
+  | 'pulse'
+  | 'overdrive'
+  | 'storm'
+  | 'vault'
+  | 'blackhole'
+  | 'laser'
+  | 'chrono'
+  | 'meteor'
+  | 'prismbeam'
+  | 'overlord';
 
-export type SynergyId = 'tornado' | 'nova' | 'fracture' | 'singularity' | 'cataclysm' | 'timelock';
+export type SynergyId =
+  | 'tornado'
+  | 'nova'
+  | 'fracture'
+  | 'singularity'
+  | 'cataclysm'
+  | 'timelock'
+  | 'apocalypse'
+  | 'genesis';
 
 export type RingSynergyId =
   | 'thermal_shock'
@@ -64,7 +102,11 @@ export type RingSynergyId =
   | 'crimson_eclipse'
   | 'quantum_nova'
   | 'infinity_paradox'
-  | 'temporal_void';
+  | 'temporal_void'
+  | 'cosmic_dragon'
+  | 'hyper_eclipse'
+  | 'astral_matrix'
+  | 'zenith_singularity';
 
 export type EnemyType =
   | 'basic'
@@ -84,6 +126,10 @@ export type EnemyType =
   | 'twin'
   | 'colossus'
   | 'bomber'
+  | 'juggernaut'
+  | 'phantom_ace'
+  | 'void_leech'
+  | 'prism_knight'
   | 'boss';
 
 export type EliteAffix = 'none' | 'armored' | 'swift' | 'vampiric' | 'explosive';
@@ -95,7 +141,9 @@ export type ChaosEventId =
   | 'time_warp'
   | 'total_frenzy'
   | 'shadow_horde'
-  | 'chaos_overdrive';
+  | 'chaos_overdrive'
+  | 'omega_apocalypse'
+  | 'rainbow_frenzy';
 
 export type EnhanceId =
   | 'chaos_edge'
@@ -113,7 +161,13 @@ export type EnhanceId =
   | 'drone_command'
   | 'card_master'
   | 'omega_luck'
-  | 'shield_regen';
+  | 'shield_regen'
+  | 'v5_titan'
+  | 'prism_amp'
+  | 'impossible_will'
+  | 'lucky_spin'
+  | 'overlord_aura'
+  | 'infinite_greed';
 
 export type ModifierId =
   | 'none'
@@ -127,7 +181,11 @@ export type ModifierId =
   | 'blitz'
   | 'elite_rain'
   | 'cosmic_pulse'
-  | 'pure_chaos';
+  | 'pure_chaos'
+  | 'hyper_speed'
+  | 'double_boss'
+  | 'neon_storm'
+  | 'ultra_greed';
 
 export type CoreSkinId =
   | 'glacier'
@@ -147,7 +205,13 @@ export type CoreSkinId =
   | 'crimson_king'
   | 'cyber_neon'
   | 'golden_god'
-  | 'infinity_core';
+  | 'infinity_core'
+  | 'dragon_gold'
+  | 'fnf_funk'
+  | 'celestial_v5'
+  | 'impossible_red'
+  | 'prism_diamond'
+  | 'void_king';
 
 export type RelicId =
   | 'cryo_fang'
@@ -173,7 +237,13 @@ export type RelicId =
   | 'lucky_dice'
   | 'giant_ring'
   | 'mirror_shield'
-  | 'nova_prism';
+  | 'nova_prism'
+  | 'titan_heart'
+  | 'void_prism'
+  | 'fnf_mic'
+  | 'zenith_crown'
+  | 'hyper_magnet'
+  | 'omega_mirror';
 
 export type TacticalCardId =
   | 'card_omega_dmg'
@@ -187,7 +257,13 @@ export type TacticalCardId =
   | 'card_drone_overclock'
   | 'card_cooldown_cut'
   | 'card_chain_bolt'
-  | 'card_nova_blast';
+  | 'card_nova_blast'
+  | 'card_v5_frenzy'
+  | 'card_hyper_blade'
+  | 'card_void_burst'
+  | 'card_impossible_guard'
+  | 'card_luck_overload'
+  | 'card_prism_chain';
 
 export type PickupType =
   | 'nutrient'
@@ -250,7 +326,17 @@ export type AchievementId =
   | 'all_drones_6'
   | 'story_act8'
   | 'pilot_legend'
-  | 'infinity_wielder';
+  | 'infinity_wielder'
+  | 'impossible_clear'
+  | 'fnf_master'
+  | 'ring_god_16'
+  | 'skill_master_10'
+  | 'billion_dmg'
+  | 'blade_god_26'
+  | 'relic_30'
+  | 'drone_10'
+  | 'world_10'
+  | 'v5_legend';
 
 export type DailyMissionMetric = 'kills' | 'synergies' | 'shuttle' | 'crits' | 'bosses';
 
@@ -366,6 +452,8 @@ export interface SaveData {
   totalCardsPicked: number;
   story: StoryProgress;
   daily: DailyProgress;
+  fnfUnlocked: boolean;
+  fnfBestScore: number;
   settings: {
     muted: boolean;
     vibration: boolean;
@@ -375,6 +463,8 @@ export interface SaveData {
     lang: LangCode;
     autoSkills: boolean;
     tutorialSeen: boolean;
+    ringSpread: number;
+    showHitboxes: boolean;
   };
 }
 
@@ -477,6 +567,8 @@ export interface HudSnapshot {
   lang: LangCode;
   autoSkills: boolean;
   tutorialSeen: boolean;
+  ringSpread: number;
+  showHitboxes: boolean;
   rank: ComboRank;
   storyChapterId: number;
   rushTimeLeft: number;
@@ -541,6 +633,8 @@ export interface HudSnapshot {
   regenTimer: number;
   phoenixAvailable: boolean;
   unclaimedCount: number;
+  fnfUnlocked: boolean;
+  fnfBestScore: number;
 }
 
 export interface EnemyEntity {

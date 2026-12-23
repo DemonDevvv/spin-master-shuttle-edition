@@ -118,6 +118,8 @@ export interface TranslationDict {
   modeHorde: string;
   modeRush: string;
   autoSkillsOn: string;
+  modeImpossible: string;
+  fnfSecretBtn: string;
   autoSkillsOff: string;
   howToPlay: string;
   guideTitle: string;
@@ -161,7 +163,9 @@ type V4PlusKey =
   | 'cardDraftTitle'
   | 'cardDraftSub'
   | 'optimizeBuild'
-  | 'pilotRankLabel';
+  | 'pilotRankLabel'
+  | 'modeImpossible'
+  | 'fnfSecretBtn';
 
 type BaseDict = Omit<TranslationDict, V4PlusKey>;
 
@@ -1026,6 +1030,8 @@ const V4PLUS_EXTRA: Record<LangCode, V4PlusKeys> = {
     cardDraftSub: 'Elige 1 ventaja instantánea para esta partida',
     optimizeBuild: 'Mejor Build Auto',
     pilotRankLabel: 'Piloto',
+    modeImpossible: 'Imposible',
+    fnfSecretBtn: 'FNF Secreto',
   },
   en: {
     modeHorde: 'Waves',
@@ -1050,6 +1056,8 @@ const V4PLUS_EXTRA: Record<LangCode, V4PlusKeys> = {
     cardDraftSub: 'Pick 1 instant boost for this run',
     optimizeBuild: 'Auto Best Build',
     pilotRankLabel: 'Pilot',
+    modeImpossible: 'Impossible',
+    fnfSecretBtn: 'Secret FNF',
   },
   pt: {
     modeHorde: 'Ondas',
@@ -1074,6 +1082,8 @@ const V4PLUS_EXTRA: Record<LangCode, V4PlusKeys> = {
     cardDraftSub: 'Escolha 1 bônus instantâneo para esta partida',
     optimizeBuild: 'Melhor Build Auto',
     pilotRankLabel: 'Piloto',
+    modeImpossible: 'Impossível',
+    fnfSecretBtn: 'FNF Secreto',
   },
   fr: {
     modeHorde: 'Vagues',
@@ -1098,6 +1108,8 @@ const V4PLUS_EXTRA: Record<LangCode, V4PlusKeys> = {
     cardDraftSub: 'Choisissez 1 bonus instantané pour cette partie',
     optimizeBuild: 'Meilleur Build Auto',
     pilotRankLabel: 'Pilote',
+    modeImpossible: 'Impossible',
+    fnfSecretBtn: 'FNF Secret',
   },
   de: {
     modeHorde: 'Wellen',
@@ -1122,6 +1134,8 @@ const V4PLUS_EXTRA: Record<LangCode, V4PlusKeys> = {
     cardDraftSub: 'Wähle 1 Sofort-Bonus für diesen Lauf',
     optimizeBuild: 'Auto-Best-Build',
     pilotRankLabel: 'Pilot',
+    modeImpossible: 'Unmöglich',
+    fnfSecretBtn: 'Geheim FNF',
   },
   it: {
     modeHorde: 'Ondate',
@@ -1146,6 +1160,8 @@ const V4PLUS_EXTRA: Record<LangCode, V4PlusKeys> = {
     cardDraftSub: 'Scegli 1 potenziamento immediato',
     optimizeBuild: 'Auto-Build Migliore',
     pilotRankLabel: 'Pilota',
+    modeImpossible: 'Impossibile',
+    fnfSecretBtn: 'FNF Segreto',
   },
   ja: {
     modeHorde: 'ウェーブ',
@@ -1170,6 +1186,8 @@ const V4PLUS_EXTRA: Record<LangCode, V4PlusKeys> = {
     cardDraftSub: '今回のプレイ用強化を1枚選択',
     optimizeBuild: '自動最適ビルド',
     pilotRankLabel: 'パイロット',
+    modeImpossible: 'インポッシブル',
+    fnfSecretBtn: '秘密FNF',
   },
   ko: {
     modeHorde: '웨이브',
@@ -1194,6 +1212,8 @@ const V4PLUS_EXTRA: Record<LangCode, V4PlusKeys> = {
     cardDraftSub: '이번 판에 즉시 적용할 카드 1장 선택',
     optimizeBuild: '자동 추천 빌드',
     pilotRankLabel: '파일럿',
+    modeImpossible: '불가능',
+    fnfSecretBtn: '비밀 FNF',
   },
   zh: {
     modeHorde: '波次',
@@ -1218,6 +1238,8 @@ const V4PLUS_EXTRA: Record<LangCode, V4PlusKeys> = {
     cardDraftSub: '选择1项本局立即生效的强化',
     optimizeBuild: '一键最优配装',
     pilotRankLabel: '机师',
+    modeImpossible: '不可能',
+    fnfSecretBtn: '秘密FNF',
   },
   ru: {
     modeHorde: 'Волны',
@@ -1242,6 +1264,8 @@ const V4PLUS_EXTRA: Record<LangCode, V4PlusKeys> = {
     cardDraftSub: 'Выберите 1 бонус на этот забег',
     optimizeBuild: 'Авто-сборка',
     pilotRankLabel: 'Пилот',
+    modeImpossible: 'Невозможный',
+    fnfSecretBtn: 'Секрет FNF',
   },
 };
 
