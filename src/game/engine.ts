@@ -339,6 +339,9 @@ export class SpinMasterEngine {
     };
     this.boundVisibilityChange = () => {
       if (document.hidden) {
+        this.heldKeys.clear();
+        this.isDragging = false;
+        this.dragPointerId = null;
         if (this.rafId !== null) {
           cancelAnimationFrame(this.rafId);
           this.rafId = null;
@@ -348,7 +351,7 @@ export class SpinMasterEngine {
       }
       // Reset the clock so returning from another app never simulates a giant frame.
       this.lastTimestamp = performance.now();
-      if (this.rafId === null) this.startLoop();
+      this.startLoop();
     };
     this.canvas.addEventListener('pointerdown', this.boundPointerDown);
     this.canvas.addEventListener('pointermove', this.boundPointerMove);
@@ -457,8 +460,13 @@ export class SpinMasterEngine {
   }
 
   private startLoop(): void {
+    if (document.hidden || this.rafId !== null) return;
     this.lastTimestamp = performance.now();
     const tick = (now: number) => {
+      if (document.hidden) {
+        this.rafId = null;
+        return;
+      }
       const rawDt = (now - this.lastTimestamp) / 1000;
       this.lastTimestamp = now;
       const clampedDt = Math.min(Math.max(rawDt, 0.001), 0.05);
