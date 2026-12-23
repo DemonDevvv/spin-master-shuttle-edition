@@ -261,9 +261,13 @@ export async function checkForUpdate(timeoutMs = 2000): Promise<RemoteVersionInf
 
     // 1) Preferred: direct OTA bundle manifest pushed to the `ota` branch (no GitHub login needed)
     if (ota && typeof ota.runNumber === 'number' && ota.runNumber > 0) {
+      // A newer workflow run is not enough: the OTA branch can briefly contain
+      // an older bundle while a release build is still running. Never install it
+      // over a newer version.json release.
       const otaIsNewer =
-        (LOCAL_RUN_NUMBER > 0 && ota.runNumber > LOCAL_RUN_NUMBER) ||
-        (typeof ota.versionCode === 'number' && ota.versionCode > LOCAL_VERSION_CODE);
+        typeof ota.versionCode === 'number'
+          ? ota.versionCode > LOCAL_VERSION_CODE
+          : LOCAL_RUN_NUMBER > 0 && ota.runNumber > LOCAL_RUN_NUMBER;
       if (otaIsNewer) {
         const noteLine = (ota.notes ?? '').split('\n')[0].trim();
         return {
@@ -298,11 +302,17 @@ export async function checkForUpdate(timeoutMs = 2000): Promise<RemoteVersionInf
     if (remoteMeta && remoteMeta.versionCode > LOCAL_VERSION_CODE) {
       return {
         ...remoteMeta,
-        downloadUrl: latestBuild?.run.html_url ?? remoteMeta.downloadUrl ?? DEFAULT_DOWNLOAD_URL,
-        otaZipUrl: ota?.zipUrl,
-        otaChecksum: normalizeSha256(ota?.checksum),
-        artifacts: isOtaSupported() && ota?.zipUrl ? ['OTA'] : latestBuild?.artifacts,
-        runNumber: ota?.runNumber ?? latestBuild?.run.run_number,
+        downloadUrl:
+          ota && ota.versionCode === remoteMeta.versionCode
+            ? latestBuild?.run.html_url ?? remoteMeta.downloadUrl ?? DEFAULT_DOWNLOAD_URL
+            : remoteMeta.downloadUrl ?? DEFAULT_DOWNLOAD_URL,
+        otaZipUrl: ota && ota.versionCode === remoteMeta.versionCode ? ota.zipUrl : undefined,
+        otaChecksum: ota && ota.versionCode === remoteMeta.versionCode ? normalizeSha256(ota.checksum) : undefined,
+        artifacts:
+          isOtaSupported() && ota && ota.versionCode === remoteMeta.versionCode
+            ? ['OTA']
+            : latestBuild?.artifacts,
+        runNumber: ota && ota.versionCode === remoteMeta.versionCode ? ota.runNumber : latestBuild?.run.run_number,
       };
     }
 
