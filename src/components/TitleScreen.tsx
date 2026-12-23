@@ -24,17 +24,26 @@ export function TitleScreen({
   onOpenTab,
   onToggleMute,
 }: TitleScreenProps) {
-  const modes: GameMode[] = ['campaign', 'infinite', 'bossrush', 'daily'];
+  const modes: GameMode[] = ['campaign', 'infinite', 'bossrush', 'daily', 'chaos'];
   const isInfinite = hud.mode === 'infinite';
   const isDaily = hud.mode === 'daily';
   const resumeStage = isInfinite || isDaily ? 1 : Math.max(1, hud.lastStage?.[hud.mode] ?? 1);
   const worldDef = WORLD_DEFS[hud.world];
 
+  const worldShortMap: Record<WorldId, string> = {
+    cryo: 'CRIO',
+    magma: 'MAG',
+    volt: 'VOLT',
+    eclipse: 'ECL',
+    aether: 'ETÉR',
+    abyss: 'ABIS',
+  };
+
   return (
     <div className="absolute inset-0 flex flex-col justify-between safe-top safe-bottom px-4 py-3 pointer-events-none">
       {/* Top quiet bar: Best record + Version + Mute */}
       <div className="flex items-center justify-between pointer-events-auto gap-2">
-        <div className="flex items-center gap-1.5 text-[11.5px] text-sky-200/85 tabular-nums min-w-0 truncate">
+        <div className="flex items-center gap-1.5 text-[11px] text-sky-200/85 tabular-nums min-w-0 truncate">
           <Trophy className="w-3.5 h-3.5 text-amber-300 shrink-0" />
           <span className="truncate">
             {isInfinite
@@ -45,8 +54,20 @@ export function TitleScreen({
           </span>
           <span aria-hidden="true" className="text-sky-500/60">·</span>
           <span className="text-amber-300 font-bold">{hud.coins} oro</span>
+          {hud.chaosEssence > 0 && (
+            <>
+              <span aria-hidden="true" className="text-sky-500/60">·</span>
+              <span className="text-fuchsia-300 font-bold">{hud.chaosEssence}E</span>
+            </>
+          )}
+          {hud.ascensions > 0 && (
+            <>
+              <span aria-hidden="true" className="text-sky-500/60">·</span>
+              <span className="text-emerald-300 font-bold">A{hud.ascensions}</span>
+            </>
+          )}
           <span aria-hidden="true" className="text-sky-500/60">·</span>
-          <span className="text-sky-300/70 font-mono text-[10.5px]">v{LOCAL_VERSION_NAME}</span>
+          <span className="text-sky-300/70 font-mono text-[10px]">v{LOCAL_VERSION_NAME}</span>
         </div>
         <button
           type="button"
@@ -86,41 +107,47 @@ export function TitleScreen({
             x="170"
             y="68"
             textAnchor="middle"
-            fill="#bae6fd"
+            fill="#f5d0fe"
             fontFamily="ui-sans-serif, system-ui, sans-serif"
             fontWeight="700"
-            fontSize="12.5"
-            letterSpacing="4.6"
+            fontSize="12"
+            letterSpacing="3.8"
           >
-            SHUTTLE ULTRA V2
+            CHAOS &amp; ENHANCES V3
           </text>
         </svg>
       </div>
 
       {/* Bottom controls staged cleanly below the spinning arena centerpiece */}
       <div className="pointer-events-auto flex flex-col gap-2 pb-1">
-        {/* Mode segmented selector (4 modes) */}
-        <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#07142b]/92 border border-sky-400/25">
+        {/* Mode segmented selector (5 modes) */}
+        <div className="grid grid-cols-5 gap-1 p-1 rounded-xl bg-[#07142b]/92 border border-sky-400/25">
           {modes.map((m) => {
             const active = hud.mode === m;
+            const label = m === 'bossrush' ? 'Boss' : MODE_LABELS[m].name;
             return (
               <button
                 key={m}
                 type="button"
                 onClick={() => onSelectMode(m)}
-                className={`py-1.5 px-1 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
-                  active ? 'bg-sky-400 text-slate-950' : 'text-sky-200/80 hover:text-white'
+                title={MODE_LABELS[m].desc}
+                className={`py-1.5 px-0.5 rounded-lg text-[10.5px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                  active
+                    ? m === 'chaos'
+                      ? 'bg-fuchsia-400 text-slate-950'
+                      : 'bg-sky-400 text-slate-950'
+                    : 'text-sky-200/80 hover:text-white'
                 }`}
               >
-                {MODE_LABELS[m].name}
+                {label}
               </button>
             );
           })}
         </div>
 
-        {/* Compact World & Difficulty pickers */}
-        <div className="grid grid-cols-2 gap-1.5">
-          <div className="grid grid-cols-4 gap-0.5 p-0.5 rounded-lg bg-[#07142b]/88 border border-sky-400/20">
+        {/* Compact World (6) & Difficulty (4) pickers */}
+        <div className="flex flex-col gap-1">
+          <div className="grid grid-cols-6 gap-0.5 p-0.5 rounded-lg bg-[#07142b]/88 border border-sky-400/20">
             {WORLD_ORDER.map((wId) => {
               const w = WORLD_DEFS[wId];
               const active = hud.world === wId;
@@ -130,17 +157,17 @@ export function TitleScreen({
                   type="button"
                   onClick={() => onSelectWorld(wId)}
                   title={w.name}
-                  className={`py-1 rounded text-[9.5px] font-extrabold whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`py-1 rounded text-[9px] font-extrabold whitespace-nowrap cursor-pointer transition-colors ${
                     active ? 'text-slate-950' : 'text-slate-300/80 hover:text-white'
                   }`}
                   style={{ backgroundColor: active ? w.accent : 'transparent' }}
                 >
-                  {w.short === 'ECLIPSE' ? 'ECL' : w.short}
+                  {worldShortMap[wId]}
                 </button>
               );
             })}
           </div>
-          <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded-lg bg-[#07142b]/88 border border-sky-400/20">
+          <div className="grid grid-cols-4 gap-0.5 p-0.5 rounded-lg bg-[#07142b]/88 border border-sky-400/20">
             {DIFFICULTY_ORDER.map((dId) => {
               const d = DIFFICULTY_DEFS[dId];
               const active = hud.difficulty === dId;

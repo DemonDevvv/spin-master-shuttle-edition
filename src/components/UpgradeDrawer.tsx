@@ -10,6 +10,7 @@ import {
   RotateCcw,
   RotateCw,
   Save,
+  Shuffle,
   Sparkles,
   Trash2,
   Upload,
@@ -21,9 +22,13 @@ import {
   BESTIARY_ENTRIES,
   BLADE_DEFS,
   BLADE_ORDER,
+  ENHANCE_DEFS,
+  ENHANCE_ORDER,
+  getAscensionMultiplier,
   getBladeUpgradeCost,
   getCoreUpgradeCost,
   getDailyStreakReward,
+  getEnhanceCost,
   getPermNodeCost,
   getRunUpgradeCost,
   getTodayKey,
@@ -39,6 +44,7 @@ import {
   AchievementId,
   BladeType,
   CoreSkinId,
+  EnhanceId,
   GraphicsQuality,
   HudSnapshot,
   PermNodeId,
@@ -77,6 +83,9 @@ interface UpgradeDrawerProps {
   onExportBackup: () => string;
   onImportBackup: (raw: string) => boolean;
   onResetProgress: () => void;
+  onUpgradeEnhance: (id: EnhanceId) => void;
+  onAscend: () => void;
+  onRandomizeChaosBuild: () => void;
 }
 
 const RUN_UPGRADES: { id: keyof RunUpgrades; label: string; stat: string; max?: number }[] = [
@@ -88,7 +97,14 @@ const RUN_UPGRADES: { id: keyof RunUpgrades; label: string; stat: string; max?: 
   { id: 'greed', label: 'Botín Express', stat: '+18% monedas' },
 ];
 
-const RING_SYNERGY_ORDER: RingSynergyId[] = ['thermal_shock', 'superconductor', 'solar_storm', 'quantum_rift'];
+const RING_SYNERGY_ORDER: RingSynergyId[] = [
+  'thermal_shock',
+  'superconductor',
+  'solar_storm',
+  'quantum_rift',
+  'solar_eclipse',
+  'chaos_convergence',
+];
 
 export function UpgradeDrawer({
   open,
@@ -118,8 +134,12 @@ export function UpgradeDrawer({
   onExportBackup,
   onImportBackup,
   onResetProgress,
+  onUpgradeEnhance,
+  onAscend,
+  onRandomizeChaosBuild,
 }: UpgradeDrawerProps) {
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmAscend, setConfirmAscend] = useState(false);
   const [backupText, setBackupText] = useState('');
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
   const [extrasSub, setExtrasSub] = useState<'skins' | 'almanac' | 'stats'>('skins');
@@ -167,7 +187,7 @@ export function UpgradeDrawer({
         {/* Clean compact header */}
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-sky-500/20">
           <div className="min-w-0">
-            <h2 className="text-sm font-black text-white">Taller Shuttle ULTRA V2</h2>
+            <h2 className="text-sm font-black text-white">Taller V3 · Chaos &amp; Enhances</h2>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-[11px] tabular-nums">
               <span className="flex items-center gap-1 font-bold text-amber-300">
                 <Coins className="w-3.5 h-3.5" />
@@ -177,13 +197,19 @@ export function UpgradeDrawer({
                 <Diamond className="w-3.5 h-3.5" />
                 {hud.crystals}
               </span>
+              <span className="flex items-center gap-1 font-bold text-fuchsia-300">
+                <Sparkles className="w-3.5 h-3.5" />
+                {hud.chaosEssence}
+              </span>
               <span className="flex items-center gap-1 font-bold text-rose-300">
                 <Heart className="w-3 h-3 fill-rose-400" />
                 {modHeart}/{perHeart}
               </span>
-              <span className="text-emerald-300 font-semibold">
-                Regen {hud.regenInterval.toFixed(hud.regenInterval % 1 === 0 ? 0 : 1)}s
-              </span>
+              {hud.ascensions > 0 && (
+                <span className="text-emerald-300 font-bold">
+                  A{hud.ascensions} ({Math.round(getAscensionMultiplier(hud.ascensions) * 100)}%)
+                </span>
+              )}
             </div>
           </div>
           <button
@@ -339,16 +365,135 @@ export function UpgradeDrawer({
                   );
                 })}
               </div>
+
+              {/* V3 Enhances del Caos (Esencia) */}
+              <div className="space-y-1.5 pt-2">
+                <div className="flex items-center justify-between px-0.5">
+                  <span className="text-[11px] font-bold text-fuchsia-300">Enhances del Caos (Esencia)</span>
+                  <span className="text-[10.5px] font-bold text-fuchsia-200 tabular-nums flex items-center gap-1">
+                    <Sparkles className="w-3 h-3" />
+                    {hud.chaosEssence} E
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {ENHANCE_ORDER.map((id) => {
+                    const def = ENHANCE_DEFS[id];
+                    const lvl = hud.enhances?.[id] ?? 0;
+                    const maxed = lvl >= def.maxLevel;
+                    const cost = getEnhanceCost(id, lvl);
+                    const canAfford = !maxed && hud.chaosEssence >= cost;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        disabled={!canAfford}
+                        onClick={() => onUpgradeEnhance(id)}
+                        className={`p-2 rounded-xl border text-left transition-colors cursor-pointer ${
+                          maxed
+                            ? 'border-fuchsia-400/50 bg-fuchsia-950/25 opacity-90 cursor-default'
+                            : canAfford
+                            ? 'border-fuchsia-400/45 bg-[#1a0a2e] hover:border-fuchsia-300'
+                            : 'border-slate-700/60 bg-[#0d0718] opacity-65 cursor-not-allowed'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[11px] font-extrabold truncate" style={{ color: def.color }}>
+                            {def.name}
+                          </span>
+                          <span className="text-[9.5px] font-bold text-fuchsia-200 tabular-nums">
+                            {lvl}/{def.maxLevel}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 text-[9.5px] text-slate-300/85 leading-tight">{def.desc}</div>
+                        <div className="mt-1 flex items-center justify-between text-[10px] font-black tabular-nums">
+                          <span className="text-emerald-300">{def.format(lvl)}</span>
+                          {maxed ? (
+                            <span className="text-fuchsia-300">MAX</span>
+                          ) : (
+                            <span className="text-fuchsia-300 flex items-center gap-0.5">
+                              <Sparkles className="w-2.5 h-2.5" />
+                              {cost}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* V3 Ascensión (Prestige with inline confirm) */}
+              <div className="rounded-xl border border-fuchsia-400/40 bg-gradient-to-r from-[#1d0b33] to-[#0f172a] p-3 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-black text-fuchsia-200">
+                      Ascensión · Nivel {hud.ascensions}
+                    </div>
+                    <div className="text-[10px] text-slate-300/85 leading-snug mt-0.5">
+                      Multiplicador permanente +{hud.ascensions * 15}% daño y oro. Reinicia monedas, nivel de núcleo y mejoras de oro a cambio de Esencia.
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded-lg bg-fuchsia-500/20 border border-fuchsia-400/40 px-2 py-1 text-[10.5px] font-black text-fuchsia-200 tabular-nums">
+                    +{hud.ascendEssenceReward} E
+                  </span>
+                </div>
+                {!confirmAscend ? (
+                  <button
+                    type="button"
+                    disabled={!hud.canAscend}
+                    onClick={() => setConfirmAscend(true)}
+                    className={`h-9 w-full rounded-lg text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer ${
+                      hud.canAscend
+                        ? 'bg-gradient-to-r from-fuchsia-400 to-amber-300 text-slate-950'
+                        : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                    }`}
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    {hud.canAscend ? `Ascender (+${hud.ascendEssenceReward} Esencia)` : 'Requiere Stage 10, Caos 6 o Núcleo 5'}
+                  </button>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmAscend(false)}
+                      className="h-9 rounded-lg border border-slate-600 bg-[#091b38] text-slate-200 text-xs font-bold cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmAscend(false);
+                        onAscend();
+                      }}
+                      className="h-9 rounded-lg bg-fuchsia-400 text-slate-950 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      Confirmar Ascensión
+                    </button>
+                  </div>
+                )}
+              </div>
             </>
           )}
 
-          {/* TAB 2: ANILLOS (9 hojas + Sinergias de anillo) */}
+          {/* TAB 2: ANILLOS (12 hojas + 6 Sinergias de anillo + Build Caos) */}
           {tab === 'rings' && (
             <div className="space-y-2.5">
               {/* Ring Synergies */}
               <div className="rounded-xl border border-amber-400/25 bg-[#091b38] p-2.5 space-y-1.5">
-                <div className="text-[11px] font-bold text-amber-200">
-                  Sinergias de anillo ({hud.activeRingSynergies.length}/4 activas)
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[11px] font-bold text-amber-200">
+                    Sinergias de anillo ({hud.activeRingSynergies.length}/6 activas)
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onRandomizeChaosBuild}
+                    className="h-7 px-2 rounded-lg border border-fuchsia-400/50 bg-fuchsia-500/20 text-fuchsia-200 text-[10px] font-extrabold flex items-center gap-1 hover:bg-fuchsia-500/30 cursor-pointer whitespace-nowrap"
+                  >
+                    <Shuffle className="w-3 h-3" />
+                    Build Caos
+                  </button>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {RING_SYNERGY_ORDER.map((sid) => {
@@ -451,7 +596,7 @@ export function UpgradeDrawer({
                     </div>
 
                     {ring.enabled && (
-                      <div className="mt-2 grid grid-cols-3 gap-1.5">
+                      <div className="mt-2 grid grid-cols-4 gap-1">
                         {BLADE_ORDER.map((bt) => {
                           const def = BLADE_DEFS[bt];
                           const active = ring.bladeType === bt;
@@ -461,12 +606,12 @@ export function UpgradeDrawer({
                               type="button"
                               onClick={() => onSetRingBlade(rIdx, bt)}
                               title={def.desc}
-                              className={`py-1.5 px-1.5 rounded-lg border text-center cursor-pointer ${
+                              className={`py-1.5 px-1 rounded-lg border text-center cursor-pointer ${
                                 active ? 'bg-[#123363]' : 'bg-[#071630] border-slate-700/70'
                               }`}
                               style={{ borderColor: active ? def.color : undefined }}
                             >
-                              <div className="text-[10px] font-extrabold truncate" style={{ color: def.color }}>
+                              <div className="text-[9.5px] font-extrabold truncate" style={{ color: def.color }}>
                                 {def.name}
                               </div>
                             </button>
@@ -478,8 +623,8 @@ export function UpgradeDrawer({
                 );
               })}
 
-              <div className="text-[11px] font-bold text-sky-200/80 px-0.5 pt-1">Niveles de cuchilla</div>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="text-[11px] font-bold text-sky-200/80 px-0.5 pt-1">Niveles de cuchilla ({BLADE_ORDER.length})</div>
+              <div className="grid grid-cols-4 gap-1">
                 {BLADE_ORDER.map((bt) => {
                   const def = BLADE_DEFS[bt];
                   const lvl = hud.bladeLevels[bt];
@@ -508,13 +653,13 @@ export function UpgradeDrawer({
             </div>
           )}
 
-          {/* TAB 3: RELIQUIAS (8 reliquias, máx 2 equipadas) */}
+          {/* TAB 3: RELIQUIAS (12 reliquias, máx 3 equipadas) */}
           {tab === 'relics' && (
             <div className="space-y-2.5">
               <div className="flex items-center justify-between px-0.5 text-[11px]">
                 <span className="font-bold text-amber-200">Reliquias Shuttle</span>
                 <span className="font-bold text-sky-300 tabular-nums">
-                  {hud.equippedRelics.length}/2 equipadas
+                  {hud.equippedRelics.length}/{hud.maxEquippedRelics} equipadas
                 </span>
               </div>
               <div className="grid grid-cols-1 gap-2">
@@ -857,9 +1002,12 @@ export function UpgradeDrawer({
                       { label: 'Partidas', value: hud.lifetime.totalRuns },
                       { label: 'Bajas totales', value: hud.lifetime.totalKills },
                       { label: 'Jefes', value: hud.lifetime.totalBosses },
+                      { label: 'Élites', value: hud.lifetime.totalElites },
+                      { label: 'Ev. Caos', value: hud.lifetime.totalChaosEvents },
+                      { label: 'Mímicos', value: hud.lifetime.totalMimics },
+                      { label: 'Ascensiones', value: hud.ascensions },
                       { label: 'Mejor racha', value: hud.lifetime.bestStreak },
                       { label: 'Sinergias', value: hud.lifetime.totalSynergies },
-                      { label: 'Sobrecargas', value: hud.lifetime.totalShuttleBursts },
                     ].map((s) => (
                       <div key={s.label} className="rounded-xl border border-sky-400/20 bg-[#091b38] p-2 text-center">
                         <div className="text-sm font-black text-white tabular-nums">{s.value}</div>

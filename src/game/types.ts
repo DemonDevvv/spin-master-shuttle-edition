@@ -1,10 +1,10 @@
 export type GamePhase = 'title' | 'playing' | 'paused' | 'stage_clear' | 'gameover' | 'victory';
 
-export type GameMode = 'campaign' | 'infinite' | 'bossrush' | 'daily';
+export type GameMode = 'campaign' | 'infinite' | 'bossrush' | 'daily' | 'chaos';
 
-export type WorldId = 'cryo' | 'magma' | 'volt' | 'eclipse';
+export type WorldId = 'cryo' | 'magma' | 'volt' | 'eclipse' | 'aether' | 'abyss';
 
-export type DifficultyId = 'relax' | 'normal' | 'shuttle';
+export type DifficultyId = 'relax' | 'normal' | 'shuttle' | 'chaos';
 
 export type GraphicsQuality = 'low' | 'standard' | 'ultra';
 
@@ -17,7 +17,10 @@ export type BladeType =
   | 'orbit'
   | 'vortex'
   | 'crystal'
-  | 'plasma';
+  | 'plasma'
+  | 'void'
+  | 'solar'
+  | 'chaos';
 
 export type RingDirection = 'cw' | 'ccw';
 
@@ -25,7 +28,13 @@ export type SkillId = 'pulse' | 'overdrive' | 'storm' | 'vault';
 
 export type SynergyId = 'tornado' | 'nova' | 'fracture';
 
-export type RingSynergyId = 'thermal_shock' | 'superconductor' | 'solar_storm' | 'quantum_rift';
+export type RingSynergyId =
+  | 'thermal_shock'
+  | 'superconductor'
+  | 'solar_storm'
+  | 'quantum_rift'
+  | 'solar_eclipse'
+  | 'chaos_convergence';
 
 export type EnemyType =
   | 'basic'
@@ -38,7 +47,30 @@ export type EnemyType =
   | 'sniper'
   | 'healer'
   | 'parasite'
+  | 'teleporter'
+  | 'necro'
+  | 'magnetar'
+  | 'mimic'
   | 'boss';
+
+export type EliteAffix = 'none' | 'armored' | 'swift' | 'vampiric' | 'explosive';
+
+export type ChaosEventId =
+  | 'none'
+  | 'meteor_shower'
+  | 'golden_tide'
+  | 'time_warp'
+  | 'total_frenzy'
+  | 'shadow_horde'
+  | 'chaos_overdrive';
+
+export type EnhanceId =
+  | 'chaos_edge'
+  | 'astral_echo'
+  | 'shuttle_battery'
+  | 'aether_aegis'
+  | 'dark_fortune'
+  | 'living_overdrive';
 
 export type ModifierId =
   | 'none'
@@ -49,7 +81,10 @@ export type ModifierId =
   | 'reverse_gravity'
   | 'total_eclipse'
   | 'overheat'
-  | 'blitz';
+  | 'blitz'
+  | 'elite_rain'
+  | 'cosmic_pulse'
+  | 'pure_chaos';
 
 export type CoreSkinId =
   | 'glacier'
@@ -59,7 +94,9 @@ export type CoreSkinId =
   | 'jade'
   | 'prism'
   | 'obsidian'
-  | 'aurora';
+  | 'aurora'
+  | 'chaos'
+  | 'aether';
 
 export type RelicId =
   | 'cryo_fang'
@@ -69,7 +106,11 @@ export type RelicId =
   | 'gold_magnet'
   | 'turbo_gear'
   | 'synergy_charm'
-  | 'void_shard';
+  | 'void_shard'
+  | 'chaos_crown'
+  | 'vamp_heart'
+  | 'time_anchor'
+  | 'aether_mirror';
 
 export type PickupType =
   | 'nutrient'
@@ -81,7 +122,11 @@ export type PickupType =
   | 'midas'
   | 'crit_core'
   | 'aegis'
-  | 'nuke';
+  | 'nuke'
+  | 'clone'
+  | 'vamp'
+  | 'chaos_orb'
+  | 'freeze_all';
 
 export interface ActivePowerUps {
   fury: number;
@@ -90,6 +135,8 @@ export interface ActivePowerUps {
   crit_core: number;
   aegis: number;
   chrono: number;
+  clone: number;
+  vamp: number;
 }
 
 export type HazardType = 'ice_portal' | 'fire_rift' | 'tesla_coil';
@@ -106,7 +153,11 @@ export type AchievementId =
   | 'streak_25'
   | 'collector_skins'
   | 'relic_seeker'
-  | 'shuttle_clear';
+  | 'shuttle_clear'
+  | 'chaos_tamer'
+  | 'elite_hunter'
+  | 'ascended'
+  | 'mimic_caught';
 
 export type DailyMissionMetric = 'kills' | 'synergies' | 'shuttle' | 'crits' | 'bosses';
 
@@ -172,8 +223,11 @@ export interface SaveData {
   version: number;
   coins: number;
   crystals: number;
+  chaosEssence: number;
+  ascensions: number;
   coreLevel: number;
   bladeLevels: Record<BladeType, number>;
+  enhances: Record<EnhanceId, number>;
   rings: [RingConfig, RingConfig, RingConfig];
   rotationMode: 'cw' | 'ccw' | 'counter';
   selectedWorld: WorldId;
@@ -194,6 +248,9 @@ export interface SaveData {
   totalRuns: number;
   totalKills: number;
   totalBosses: number;
+  totalElites: number;
+  totalChaosEvents: number;
+  totalMimics: number;
   totalDamage: number;
   totalTimeSec: number;
   totalSynergies: number;
@@ -249,12 +306,15 @@ export interface RunStats {
   crits: number;
   kills: number;
   bossesKilled: number;
+  elitesKilled: number;
+  chaosEventsTriggered: number;
   bestStreak: number;
   currentStreak: number;
   synergiesTriggered: number;
   shuttleBurstsUsed: number;
   coinsEarned: number;
   crystalsEarned: number;
+  essenceEarned: number;
   elapsedTime: number;
   score: number;
   stageReached: number;
@@ -277,6 +337,9 @@ export interface HudSnapshot {
   shieldHp: number;
   shuttleCharge: number; // 0..100
   shuttleActiveLeft: number;
+  chaosGauge: number; // 0..100
+  activeChaosEvent: ChaosEventId;
+  chaosEventLeft: number;
   dashCooldownLeft: number;
   dashCooldownTotal: number;
   chronoLeft: number;
@@ -288,6 +351,12 @@ export interface HudSnapshot {
   coins: number;
   runCoins: number;
   crystals: number;
+  chaosEssence: number;
+  ascensions: number;
+  enhances: Record<EnhanceId, number>;
+  canAscend: boolean;
+  ascendEssenceReward: number;
+  maxEquippedRelics: number;
   speed: 1 | 1.5 | 2;
   muted: boolean;
   vibration: boolean;
@@ -323,6 +392,9 @@ export interface HudSnapshot {
     totalRuns: number;
     totalKills: number;
     totalBosses: number;
+    totalElites: number;
+    totalChaosEvents: number;
+    totalMimics: number;
     totalDamage: number;
     totalTimeSec: number;
     totalSynergies: number;
@@ -369,6 +441,8 @@ export interface EnemyEntity {
   aimAngle: number;
   attachedToCore: boolean;
   isSplitChild: boolean;
+  isElite: boolean;
+  eliteAffix: EliteAffix;
   bossKind: number;
   bossPhase: number;
   bossActionTimer: number;

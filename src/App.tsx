@@ -122,7 +122,7 @@ export default function App() {
           />
         )}
 
-        {/* Tabbed ULTRA V2 Workshop Drawer */}
+        {/* Tabbed ULTRA MEGA V3 Workshop Drawer */}
         {hud && (
           <UpgradeDrawer
             open={drawerOpen}
@@ -155,6 +155,9 @@ export default function App() {
               setDrawerOpen(false);
               engineRef.current?.resetAllProgress();
             }}
+            onUpgradeEnhance={(id) => engineRef.current?.upgradeEnhance(id)}
+            onAscend={() => engineRef.current?.performAscension()}
+            onRandomizeChaosBuild={() => engineRef.current?.randomizeChaosBuild()}
           />
         )}
       </div>

@@ -1,7 +1,7 @@
 {
-  "versionCode": 2,
-  "versionName": "2.0.0",
+  "versionCode": 3,
+  "versionName": "3.0.0",
   "title": "Actualización disponible",
-  "notes": "ULTRA V2 Shuttle Edition: 4 mundos/biomas, 9 cuchillas con sinergias de anillo, barra Sobrecarga Shuttle (Nutriente), dash táctico, 10 power-ups/orbes en arena (Furia, Turbina, Midas, Crít+, Égida, Nova...), +3% de dificultad progresiva por stage, 11 enemigos, 7 jefes, 8 reliquias, 12 logros, misiones diarias offline, racha de 7 días, almanaque y respaldo JSON.",
+  "notes": "ULTRA MEGA V3 — Chaos and Enhances: Nuevo Modo Caos con medidor y 6 Eventos en vivo, dificultad Caos, 25 fases de Campaña, 2 nuevos biomas (Santuario Etéreo y Fosa del Abismo), 3 cuchillas (Vacío, Solar, Caos), 2 sinergias de anillo (Eclipse Solar y Convergencia Caótica), 4 enemigos (Teleportador, Nigromante, Magnetar, Mímico), Élites con afijos, 2 nuevos jefes (9 en total), 6 Enhances permanentes con Esencia del Caos, sistema de Ascensión, 4 nuevos Power-Ups (Clon, Vampiro, Orbe Caos, Cero Absoluto), 12 reliquias (3 ranuras), 16 logros, 10 skins y 12 modificadores.",
   "downloadUrl": "https://github.com/DemonDevvv/spin-master-shuttle-edition/actions/workflows/build-apk-exe.yml"
 }

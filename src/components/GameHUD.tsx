@@ -15,7 +15,7 @@ import {
   Zap,
 } from 'lucide-react';
 import {
-  DIFFICULTY_DEFS,
+  CHAOS_EVENT_DEFS,
   MODIFIER_DEFS,
   POWERUP_HUD_DEFS,
   POWERUP_HUD_ORDER,
@@ -75,7 +75,6 @@ export function GameHUD({
 
   const modDef = MODIFIER_DEFS[hud.modifier];
   const worldDef = WORLD_DEFS[hud.world];
-  const diffDef = DIFFICULTY_DEFS[hud.difficulty];
   const isInfinite = hud.mode === 'infinite';
   const isDaily = hud.mode === 'daily';
   const progressPct = Math.round(Math.max(0, Math.min(1, hud.progress)) * 100);
@@ -84,12 +83,25 @@ export function GameHUD({
   const clockText = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   const shuttlePct = Math.round(Math.max(0, Math.min(100, hud.shuttleCharge)));
   const shuttleReady = shuttlePct >= 100 && hud.shuttleActiveLeft <= 0;
+  const chaosPct = Math.round(Math.max(0, Math.min(100, hud.chaosGauge)));
+  const activeChaosDef = hud.activeChaosEvent !== 'none' ? CHAOS_EVENT_DEFS[hud.activeChaosEvent] : null;
   const dashOnCd = hud.dashCooldownLeft > 0.05;
+
+  const diffShort =
+    hud.difficulty === 'chaos'
+      ? 'CAOS'
+      : hud.difficulty === 'shuttle'
+      ? 'PRO'
+      : hud.difficulty === 'relax'
+      ? 'REL'
+      : '';
 
   const stageLabel = isInfinite
     ? `INFINITO · ${clockText}`
     : isDaily
     ? 'RETO DIARIO'
+    : hud.mode === 'chaos'
+    ? `CAOS ${hud.stage}`
     : hud.mode === 'bossrush'
     ? `JEFE ${hud.stage}`
     : `STAGE ${hud.stage}/${hud.maxCampaignStages}`;
@@ -101,12 +113,12 @@ export function GameHUD({
         <div className="flex items-center justify-between gap-2">
           {/* Left: Stage / Mode + World/Difficulty + Multiplier */}
           <div className="flex items-baseline gap-1.5 min-w-0">
-            <span className="text-[13.5px] font-extrabold tracking-wide text-sky-300 whitespace-nowrap tabular-nums">
+            <span className={`text-[13.5px] font-extrabold tracking-wide whitespace-nowrap tabular-nums ${hud.mode === 'chaos' ? 'text-fuchsia-300' : 'text-sky-300'}`}>
               {stageLabel}
             </span>
             <span className="text-[10px] font-bold text-slate-300/80 whitespace-nowrap tabular-nums">
               {worldDef.short}
-              {hud.difficulty !== 'normal' ? `·${diffDef.name === 'Pesadilla' ? 'PRO' : 'REL'}` : ''}
+              {diffShort ? `·${diffShort}` : ''}
               {hud.stageDifficultyPct > 0 ? `·+${hud.stageDifficultyPct}%` : ''}
             </span>
             {hud.multiplier > 1 && (
@@ -203,7 +215,7 @@ export function GameHUD({
             )}
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0 tabular-nums">
+          <div className="flex items-center gap-2 shrink-0 tabular-nums">
             <span className="flex items-center gap-1 font-bold text-amber-300">
               <Coins className="w-3.5 h-3.5" />
               {hud.coins}
@@ -212,6 +224,12 @@ export function GameHUD({
               <Diamond className="w-3.5 h-3.5" />
               {hud.crystals}
             </span>
+            {(hud.chaosEssence > 0 || hud.mode === 'chaos') && (
+              <span className="flex items-center gap-0.5 font-bold text-fuchsia-300">
+                <Sparkles className="w-3.5 h-3.5" />
+                {hud.chaosEssence}
+              </span>
+            )}
           </div>
         </div>
 
@@ -303,14 +321,14 @@ export function GameHUD({
           );
         })()}
 
-        {/* Compact Tactical Utility Row (Shuttle Burst + Dash) */}
-        <div className="mb-1.5 grid grid-cols-5 gap-1.5 items-center">
+        {/* Compact Tactical Utility Row (Shuttle Burst + Chaos Gauge/Event + Dash) */}
+        <div className="mb-1.5 grid grid-cols-12 gap-1.5 items-center">
           <button
             type="button"
             onClick={onShuttleBurst}
             disabled={!shuttleReady}
             aria-label="Sobrecarga Shuttle"
-            className={`relative col-span-3 h-7 rounded-lg border overflow-hidden flex items-center justify-center gap-1.5 text-[10.5px] font-extrabold tracking-wide transition-colors cursor-pointer disabled:cursor-default ${
+            className={`relative col-span-5 h-7 rounded-lg border overflow-hidden flex items-center justify-center gap-1 text-[10px] font-extrabold tracking-tight transition-colors cursor-pointer disabled:cursor-default ${
               hud.shuttleActiveLeft > 0
                 ? 'border-amber-300 bg-amber-400/25 text-amber-200'
                 : shuttleReady
@@ -324,29 +342,58 @@ export function GameHUD({
                 style={{ width: `${shuttlePct}%` }}
               />
             )}
-            <Zap className="relative w-3.5 h-3.5 shrink-0" />
+            <Zap className="relative w-3 h-3 shrink-0" />
             <span className="relative whitespace-nowrap tabular-nums">
               {hud.shuttleActiveLeft > 0
                 ? `SHUTTLE ${hud.shuttleActiveLeft.toFixed(1)}s`
                 : shuttleReady
-                ? 'ACTIVAR SHUTTLE'
+                ? 'SHUTTLE!'
                 : `SHUTTLE ${shuttlePct}%`}
             </span>
           </button>
+
+          <div
+            className="relative col-span-4 h-7 rounded-lg border overflow-hidden flex items-center justify-center gap-1 text-[9.5px] font-extrabold tracking-tight tabular-nums bg-[#120724]/90"
+            style={{
+              borderColor: activeChaosDef ? `${activeChaosDef.color}cc` : 'rgba(232, 121, 249, 0.35)',
+              color: activeChaosDef ? activeChaosDef.color : '#f0abfc',
+            }}
+            title={activeChaosDef ? `${activeChaosDef.name}: ${activeChaosDef.desc}` : 'Medidor de Evento del Caos'}
+          >
+            {!activeChaosDef && (
+              <div
+                className="pointer-events-none absolute inset-y-0 left-0 bg-fuchsia-500/25 transition-all duration-150"
+                style={{ width: `${chaosPct}%` }}
+              />
+            )}
+            {activeChaosDef && (
+              <div
+                className="pointer-events-none absolute inset-y-0 left-0 opacity-25 transition-all duration-150"
+                style={{
+                  width: `${Math.max(0, Math.min(100, (hud.chaosEventLeft / activeChaosDef.duration) * 100))}%`,
+                  backgroundColor: activeChaosDef.color,
+                }}
+              />
+            )}
+            <Sparkles className="relative w-3 h-3 shrink-0" />
+            <span className="relative whitespace-nowrap">
+              {activeChaosDef ? `${activeChaosDef.short} ${hud.chaosEventLeft.toFixed(0)}s` : `CAOS ${chaosPct}%`}
+            </span>
+          </div>
 
           <button
             type="button"
             onClick={onDash}
             disabled={dashOnCd}
             aria-label="Dash táctico"
-            className={`col-span-2 h-7 rounded-lg border flex items-center justify-center gap-1 text-[10.5px] font-extrabold whitespace-nowrap tabular-nums cursor-pointer disabled:cursor-default ${
+            className={`col-span-3 h-7 rounded-lg border flex items-center justify-center gap-1 text-[10px] font-extrabold whitespace-nowrap tabular-nums cursor-pointer disabled:cursor-default ${
               dashOnCd
                 ? 'border-slate-700/80 bg-[#071225]/90 text-slate-400'
                 : 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/30'
             }`}
           >
-            <Wind className="w-3.5 h-3.5 shrink-0" />
-            {dashOnCd ? `DASH ${hud.dashCooldownLeft.toFixed(1)}s` : 'DASH'}
+            <Wind className="w-3 h-3 shrink-0" />
+            {dashOnCd ? `${hud.dashCooldownLeft.toFixed(1)}s` : 'DASH'}
           </button>
         </div>
 

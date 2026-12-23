@@ -1,5 +1,5 @@
-export const LOCAL_VERSION_CODE = 2;
-export const LOCAL_VERSION_NAME = '2.0.0';
+export const LOCAL_VERSION_CODE = 3;
+export const LOCAL_VERSION_NAME = '3.0.0';
 
 const REPO_OWNER = 'DemonDevvv';
 const REPO_NAME = 'spin-master-shuttle-edition';

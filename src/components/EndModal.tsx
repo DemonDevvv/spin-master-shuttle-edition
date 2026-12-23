@@ -26,11 +26,20 @@ export function EndModal({
   }
 
   const isDaily = hud.mode === 'daily';
+  const isChaos = hud.mode === 'chaos';
   const titleMap = {
     paused: 'Pausa',
-    stage_clear: isDaily ? 'Reto diario superado' : `STAGE ${hud.stage} superado`,
+    stage_clear: isDaily
+      ? 'Reto diario superado'
+      : isChaos
+      ? `CAOS ${hud.stage} superado`
+      : `STAGE ${hud.stage} superado`,
     gameover: 'Núcleo destruido',
-    victory: isDaily ? '¡Reto diario completado!' : '¡Campaña completada!',
+    victory: isDaily
+      ? '¡Reto diario completado!'
+      : isChaos
+      ? '¡Caos dominado!'
+      : '¡Campaña completada!',
   };
 
   const accentMap = {
@@ -47,6 +56,9 @@ export function EndModal({
     { label: 'Sobrecargas', value: String(hud.stats.shuttleBurstsUsed) },
     { label: 'Sinergias', value: String(hud.stats.synergiesTriggered) },
     { label: 'Oro ganado', value: String(hud.stats.coinsEarned) },
+    { label: 'Élites', value: String(hud.stats.elitesKilled) },
+    { label: 'Ev. Caos', value: String(hud.stats.chaosEventsTriggered) },
+    { label: 'Esencia', value: String(hud.stats.essenceEarned) },
   ];
 
   const worldDef = WORLD_DEFS[hud.world];

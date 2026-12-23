@@ -1,10 +1,13 @@
 import {
   BLADE_ORDER,
   createDailyMissions,
+  createDefaultEnhances,
   createDefaultSave,
   createEmptyEnemyKills,
+  ENHANCE_ORDER,
   getTodayKey,
   LEGACY_SAVE_KEY,
+  MAX_EQUIPPED_RELICS,
   RELIC_ORDER,
   SAVE_KEY,
   SAVE_VERSION,
@@ -99,7 +102,10 @@ export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined)
     : [];
 
   const equippedRelics = Array.isArray(parsed.equippedRelics)
-    ? Array.from(new Set(parsed.equippedRelics.filter((r): r is RelicId => validRelics.includes(r)))).slice(0, 2)
+    ? Array.from(new Set(parsed.equippedRelics.filter((r): r is RelicId => validRelics.includes(r)))).slice(
+        0,
+        MAX_EQUIPPED_RELICS
+      )
     : [];
 
   const today = getTodayKey();
@@ -112,12 +118,22 @@ export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined)
     missions: sameDay ? parsed.daily!.missions : createDailyMissions(today),
   };
 
+  const enhances = createDefaultEnhances();
+  if (parsed.enhances && typeof parsed.enhances === 'object') {
+    for (const id of ENHANCE_ORDER) {
+      enhances[id] = num(parsed.enhances[id], 0);
+    }
+  }
+
   return {
     version: SAVE_VERSION,
     coins: num(parsed.coins, defaults.coins),
     crystals: num(parsed.crystals, defaults.crystals),
+    chaosEssence: num(parsed.chaosEssence, 0),
+    ascensions: num(parsed.ascensions, 0),
     coreLevel: num(parsed.coreLevel, 1, 1),
     bladeLevels: { ...defaults.bladeLevels, ...(parsed.bladeLevels || {}) },
+    enhances,
     rings,
     rotationMode:
       parsed.rotationMode === 'cw' || parsed.rotationMode === 'ccw' || parsed.rotationMode === 'counter'
@@ -126,7 +142,10 @@ export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined)
     selectedWorld:
       parsed.selectedWorld && WORLD_ORDER.includes(parsed.selectedWorld) ? parsed.selectedWorld : defaults.selectedWorld,
     difficulty:
-      parsed.difficulty === 'relax' || parsed.difficulty === 'normal' || parsed.difficulty === 'shuttle'
+      parsed.difficulty === 'relax' ||
+      parsed.difficulty === 'normal' ||
+      parsed.difficulty === 'shuttle' ||
+      parsed.difficulty === 'chaos'
         ? parsed.difficulty
         : defaults.difficulty,
     selectedSkin: parsed.selectedSkin && parsed.selectedSkin in SKIN_DEFS ? parsed.selectedSkin : defaults.selectedSkin,
@@ -143,18 +162,23 @@ export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined)
       infinite: num(parsed.bestStage?.infinite, 1, 1),
       bossrush: num(parsed.bestStage?.bossrush, 1, 1),
       daily: num(parsed.bestStage?.daily, 1, 1),
+      chaos: num(parsed.bestStage?.chaos, 1, 1),
     },
     lastStage: {
       campaign: num(parsed.lastStage?.campaign, 1, 1),
       infinite: num(parsed.lastStage?.infinite, 1, 1),
       bossrush: num(parsed.lastStage?.bossrush, 1, 1),
       daily: num(parsed.lastStage?.daily, 1, 1),
+      chaos: num(parsed.lastStage?.chaos, 1, 1),
     },
     bestScore: { ...defaults.bestScore, ...(parsed.bestScore || {}) },
     bestStreak: num(parsed.bestStreak, 0),
     totalRuns: num(parsed.totalRuns, 0),
     totalKills: num(parsed.totalKills, 0),
     totalBosses: num(parsed.totalBosses, 0),
+    totalElites: num(parsed.totalElites, 0),
+    totalChaosEvents: num(parsed.totalChaosEvents, 0),
+    totalMimics: num(parsed.totalMimics, 0),
     totalDamage: num(parsed.totalDamage, 0),
     totalTimeSec: typeof parsed.totalTimeSec === 'number' && Number.isFinite(parsed.totalTimeSec) ? Math.max(0, parsed.totalTimeSec) : 0,
     totalSynergies: num(parsed.totalSynergies, 0),

@@ -1,10 +1,12 @@
 import {
   AchievementId,
   BladeType,
+  ChaosEventId,
   CoreSkinId,
   DailyMissionState,
   DifficultyId,
   EnemyType,
+  EnhanceId,
   GameMode,
   HazardType,
   ModifierId,
@@ -28,7 +30,8 @@ export const ARENA_H = 960;
 export const CORE_X = 270;
 export const CORE_Y = 480;
 export const CORE_RADIUS = 38;
-export const MAX_CAMPAIGN_STAGES = 20;
+export const MAX_CAMPAIGN_STAGES = 25;
+export const MAX_EQUIPPED_RELICS = 3;
 export const UPGRADES_PER_HEART = 14;
 export const BASE_HEART_REGEN_SEC = 35;
 export const LEVEL_COST_MULT = 1.15;
@@ -38,13 +41,22 @@ export const SHUTTLE_BURST_DURATION = 4.5;
 export const STAGE_DIFFICULTY_STEP = 0.03; // +3% dificultad por cada stage
 
 export interface PowerUpMeta {
-  id: 'fury' | 'haste' | 'midas' | 'crit_core' | 'aegis' | 'chrono';
+  id: 'fury' | 'haste' | 'midas' | 'crit_core' | 'aegis' | 'chrono' | 'clone' | 'vamp';
   label: string;
   color: string;
   duration: number;
 }
 
-export const POWERUP_HUD_ORDER: PowerUpMeta['id'][] = ['fury', 'haste', 'midas', 'crit_core', 'aegis', 'chrono'];
+export const POWERUP_HUD_ORDER: PowerUpMeta['id'][] = [
+  'fury',
+  'haste',
+  'midas',
+  'crit_core',
+  'aegis',
+  'chrono',
+  'clone',
+  'vamp',
+];
 
 export const POWERUP_HUD_DEFS: Record<PowerUpMeta['id'], PowerUpMeta> = {
   fury: { id: 'fury', label: 'FURIA ×2', color: '#fb7185', duration: 7 },
@@ -53,7 +65,183 @@ export const POWERUP_HUD_DEFS: Record<PowerUpMeta['id'], PowerUpMeta> = {
   crit_core: { id: 'crit_core', label: 'CRÍT+', color: '#e879f9', duration: 6 },
   aegis: { id: 'aegis', label: 'ÉGIDA', color: '#34d399', duration: 3.5 },
   chrono: { id: 'chrono', label: 'CRONO', color: '#c084fc', duration: 4.5 },
+  clone: { id: 'clone', label: 'CLON', color: '#38bdf8', duration: 7 },
+  vamp: { id: 'vamp', label: 'VAMPIRO', color: '#f43f5e', duration: 8 },
 };
+
+export interface ChaosEventDef {
+  id: Exclude<ChaosEventId, 'none'>;
+  name: string;
+  short: string;
+  desc: string;
+  color: string;
+  duration: number;
+}
+
+export const CHAOS_EVENT_ORDER: Exclude<ChaosEventId, 'none'>[] = [
+  'meteor_shower',
+  'golden_tide',
+  'time_warp',
+  'total_frenzy',
+  'shadow_horde',
+  'chaos_overdrive',
+];
+
+export const CHAOS_EVENT_DEFS: Record<Exclude<ChaosEventId, 'none'>, ChaosEventDef> = {
+  meteor_shower: {
+    id: 'meteor_shower',
+    name: 'Lluvia de Meteoros',
+    short: 'METEOROS',
+    desc: 'Impactos cósmicos que arrasan enemigos en área',
+    color: '#fb923c',
+    duration: 10,
+  },
+  golden_tide: {
+    id: 'golden_tide',
+    name: 'Marea Dorada',
+    short: 'MAREA ×2.5',
+    desc: 'Oro ×2.5 y aparición de Mímico Dorado',
+    color: '#facc15',
+    duration: 11,
+  },
+  time_warp: {
+    id: 'time_warp',
+    name: 'Inversión Temporal',
+    short: 'TIEMPO',
+    desc: 'Enemigos al 55% de velocidad y enfriamientos -40%',
+    color: '#c084fc',
+    duration: 9,
+  },
+  total_frenzy: {
+    id: 'total_frenzy',
+    name: 'Frenesí Total',
+    short: 'FRENESÍ',
+    desc: 'Anillos +65% velocidad y críticos +20%',
+    color: '#fb7185',
+    duration: 10,
+  },
+  shadow_horde: {
+    id: 'shadow_horde',
+    name: 'Horda de Sombras',
+    short: 'SOMBRAS',
+    desc: 'Oleada élite con doble probabilidad de Esencia',
+    color: '#a78bfa',
+    duration: 10,
+  },
+  chaos_overdrive: {
+    id: 'chaos_overdrive',
+    name: 'Sobrecarga Caótica',
+    short: 'CAOS ×2',
+    desc: 'Daño ×1.8, descargas aleatorias y recarga Shuttle',
+    color: '#f472b6',
+    duration: 9,
+  },
+};
+
+export interface EnhanceDef {
+  id: EnhanceId;
+  name: string;
+  desc: string;
+  maxLevel: number;
+  baseCost: number;
+  costStep: number;
+  color: string;
+  format: (lvl: number) => string;
+}
+
+export const ENHANCE_ORDER: EnhanceId[] = [
+  'chaos_edge',
+  'astral_echo',
+  'shuttle_battery',
+  'aether_aegis',
+  'dark_fortune',
+  'living_overdrive',
+];
+
+export const ENHANCE_DEFS: Record<EnhanceId, EnhanceDef> = {
+  chaos_edge: {
+    id: 'chaos_edge',
+    name: 'Filo del Caos',
+    desc: 'Aumenta el daño total de todas tus cuchillas',
+    maxLevel: 15,
+    baseCost: 4,
+    costStep: 3,
+    color: '#fb7185',
+    format: (l) => `+${l * 12}%`,
+  },
+  astral_echo: {
+    id: 'astral_echo',
+    name: 'Eco Astral',
+    desc: 'Probabilidad de repetir un corte con daño fantasma',
+    maxLevel: 10,
+    baseCost: 5,
+    costStep: 4,
+    color: '#38bdf8',
+    format: (l) => `${l * 6}%`,
+  },
+  shuttle_battery: {
+    id: 'shuttle_battery',
+    name: 'Batería Shuttle',
+    desc: 'Acelera la carga de Sobrecarga y Medidor Caos',
+    maxLevel: 10,
+    baseCost: 4,
+    costStep: 4,
+    color: '#facc15',
+    format: (l) => `+${l * 12}%`,
+  },
+  aether_aegis: {
+    id: 'aether_aegis',
+    name: 'Égida Etérea',
+    desc: 'Comienzas cada partida con escudo cristalino extra',
+    maxLevel: 8,
+    baseCost: 6,
+    costStep: 5,
+    color: '#34d399',
+    format: (l) => `+${l} ESC`,
+  },
+  dark_fortune: {
+    id: 'dark_fortune',
+    name: 'Fortuna Oscura',
+    desc: 'Más oro, cristales y probabilidad de Esencia Caos',
+    maxLevel: 12,
+    baseCost: 5,
+    costStep: 3,
+    color: '#e879f9',
+    format: (l) => `+${l * 10}%`,
+  },
+  living_overdrive: {
+    id: 'living_overdrive',
+    name: 'Furia Viviente',
+    desc: 'Aumenta la velocidad base de giro y duración de Power-Ups',
+    maxLevel: 10,
+    baseCost: 5,
+    costStep: 4,
+    color: '#fb923c',
+    format: (l) => `+${l * 8}%`,
+  },
+};
+
+export function getEnhanceCost(id: EnhanceId, level: number): number {
+  const def = ENHANCE_DEFS[id];
+  return def.baseCost + level * def.costStep;
+}
+
+export function getAscensionMultiplier(ascensions: number): number {
+  return 1 + Math.max(0, ascensions) * 0.15;
+}
+
+export function canAscend(save: Pick<SaveData, 'bestStage' | 'coreLevel'>): boolean {
+  return save.bestStage.campaign >= 10 || save.bestStage.chaos >= 6 || save.coreLevel >= 5;
+}
+
+export function getAscensionEssenceReward(
+  save: Pick<SaveData, 'bestStage' | 'coreLevel' | 'totalBosses' | 'ascensions'>
+): number {
+  return Math.max(
+    10,
+    Math.floor(8 + save.bestStage.campaign * 1.4 + save.bestStage.chaos * 1.6 + save.coreLevel * 1.5 + save.totalBosses * 0.5)
+  );
+}
 
 export interface WorldDefinition {
   id: WorldId;
@@ -71,7 +259,7 @@ export interface WorldDefinition {
   rewardMult: number;
 }
 
-export const WORLD_ORDER: WorldId[] = ['cryo', 'magma', 'volt', 'eclipse'];
+export const WORLD_ORDER: WorldId[] = ['cryo', 'magma', 'volt', 'eclipse', 'aether', 'abyss'];
 
 export const WORLD_DEFS: Record<WorldId, WorldDefinition> = {
   cryo: {
@@ -134,6 +322,36 @@ export const WORLD_DEFS: Record<WorldId, WorldDefinition> = {
     hpMult: 1.42,
     rewardMult: 1.55,
   },
+  aether: {
+    id: 'aether',
+    name: 'Santuario Etéreo',
+    short: 'ETÉREO',
+    desc: 'Enemigos +38% vida · +45% oro · Más Esencia',
+    bgInner: '#103f4d',
+    bgMid: '#07202b',
+    bgOuter: '#020b10',
+    gridColor: 'rgba(45, 212, 191, 0.09)',
+    accent: '#2dd4bf',
+    starColor: 'rgba(153, 246, 228,',
+    defaultHazard: 'ice_portal',
+    hpMult: 1.38,
+    rewardMult: 1.45,
+  },
+  abyss: {
+    id: 'abyss',
+    name: 'Fosa del Abismo',
+    short: 'ABISMO',
+    desc: 'Enemigos +50% vida · +65% oro · Alta tasa Élites',
+    bgInner: '#470f23',
+    bgMid: '#1e0610',
+    bgOuter: '#080105',
+    gridColor: 'rgba(244, 63, 94, 0.1)',
+    accent: '#f43f5e',
+    starColor: 'rgba(253, 164, 175,',
+    defaultHazard: 'fire_rift',
+    hpMult: 1.5,
+    rewardMult: 1.65,
+  },
 };
 
 export interface DifficultyDef {
@@ -146,7 +364,7 @@ export interface DifficultyDef {
   color: string;
 }
 
-export const DIFFICULTY_ORDER: DifficultyId[] = ['relax', 'normal', 'shuttle'];
+export const DIFFICULTY_ORDER: DifficultyId[] = ['relax', 'normal', 'shuttle', 'chaos'];
 
 export const DIFFICULTY_DEFS: Record<DifficultyId, DifficultyDef> = {
   relax: {
@@ -176,6 +394,15 @@ export const DIFFICULTY_DEFS: Record<DifficultyId, DifficultyDef> = {
     rewardMult: 1.65,
     color: '#fb7185',
   },
+  chaos: {
+    id: 'chaos',
+    name: 'Caos',
+    desc: 'Brutal · +120% oro, élites y Esencia extra',
+    hpMult: 1.6,
+    speedMult: 1.28,
+    rewardMult: 2.2,
+    color: '#e879f9',
+  },
 };
 
 export interface BladeDefinition {
@@ -204,6 +431,9 @@ export const BLADE_ORDER: BladeType[] = [
   'vortex',
   'crystal',
   'plasma',
+  'void',
+  'solar',
+  'chaos',
 ];
 
 export const BLADE_DEFS: Record<BladeType, BladeDefinition> = {
@@ -342,6 +572,51 @@ export const BLADE_DEFS: Record<BladeType, BladeDefinition> = {
     baseUpgradeCost: 110,
     costMult: 1.4,
   },
+  void: {
+    id: 'void',
+    name: 'Vacío',
+    short: 'VAC',
+    desc: 'Atrae y ejecuta enemigos con menos de 14% vida',
+    color: '#a78bfa',
+    glow: '#7c3aed',
+    edge: '#ede9fe',
+    baseDmg: 25,
+    reach: 28,
+    hitCd: 0.27,
+    unlockCost: 0,
+    baseUpgradeCost: 120,
+    costMult: 1.41,
+  },
+  solar: {
+    id: 'solar',
+    name: 'Solar',
+    short: 'SOL',
+    desc: 'Estallido radiante que quema e ignora escudo parcial',
+    color: '#fbbf24',
+    glow: '#f59e0b',
+    edge: '#fef9c3',
+    baseDmg: 26,
+    reach: 29,
+    hitCd: 0.28,
+    unlockCost: 0,
+    baseUpgradeCost: 125,
+    costMult: 1.41,
+  },
+  chaos: {
+    id: 'chaos',
+    name: 'Caos',
+    short: 'CAO',
+    desc: 'Efecto elemental aleatorio en cada impacto',
+    color: '#f472b6',
+    glow: '#db2777',
+    edge: '#fdf2f8',
+    baseDmg: 28,
+    reach: 28,
+    hitCd: 0.24,
+    unlockCost: 0,
+    baseUpgradeCost: 135,
+    costMult: 1.42,
+  },
 };
 
 export interface RingSynergyDef {
@@ -381,6 +656,20 @@ export const RING_SYNERGY_DEFS: Record<RingSynergyId, RingSynergyDef> = {
     desc: '+15% probabilidad de crítico verdadero ignorando armadura',
     color: '#e879f9',
   },
+  solar_eclipse: {
+    id: 'solar_eclipse',
+    name: 'Eclipse Solar',
+    pairLabel: 'Solar + Vacío',
+    desc: 'Micro-explosiones gravitatorias de fuego en cada golpe',
+    color: '#fbbf24',
+  },
+  chaos_convergence: {
+    id: 'chaos_convergence',
+    name: 'Convergencia Caótica',
+    pairLabel: 'Caos + Cristal',
+    desc: 'Cada 5 golpes dispara un rayo prismático y +8% Caos',
+    color: '#f472b6',
+  },
 };
 
 export function detectRingSynergies(rings: [RingConfig, RingConfig, RingConfig]): RingSynergyId[] {
@@ -393,6 +682,8 @@ export function detectRingSynergies(rings: [RingConfig, RingConfig, RingConfig])
   if (active.has('ice') && active.has('electric')) out.push('superconductor');
   if (active.has('fire') && active.has('vortex')) out.push('solar_storm');
   if (active.has('crystal') && active.has('plasma')) out.push('quantum_rift');
+  if (active.has('solar') && active.has('void')) out.push('solar_eclipse');
+  if (active.has('chaos') && active.has('crystal')) out.push('chaos_convergence');
   return out;
 }
 
@@ -497,6 +788,28 @@ export const SKIN_DEFS: Record<CoreSkinId, SkinDefinition> = {
     accent: '#818cf8',
     trail: 'rgba(45, 212, 191, 0.5)',
   },
+  chaos: {
+    id: 'chaos',
+    name: 'Singularidad Caos',
+    desc: 'Núcleo magenta-ámbar inestable de V3',
+    cost: 50,
+    currency: 'crystals',
+    primary: '#f472b6',
+    secondary: '#fef08a',
+    accent: '#a855f7',
+    trail: 'rgba(244, 114, 182, 0.55)',
+  },
+  aether: {
+    id: 'aether',
+    name: 'Corona Etérea',
+    desc: 'Luz cian-índigo de Ascensión',
+    cost: 1200,
+    currency: 'coins',
+    primary: '#67e8f9',
+    secondary: '#ffffff',
+    accent: '#6366f1',
+    trail: 'rgba(103, 232, 249, 0.52)',
+  },
 };
 
 export interface RelicDefinition {
@@ -517,6 +830,10 @@ export const RELIC_ORDER: RelicId[] = [
   'turbo_gear',
   'synergy_charm',
   'void_shard',
+  'chaos_crown',
+  'vamp_heart',
+  'time_anchor',
+  'aether_mirror',
 ];
 
 export const RELIC_DEFS: Record<RelicId, RelicDefinition> = {
@@ -584,6 +901,38 @@ export const RELIC_DEFS: Record<RelicId, RelicDefinition> = {
     currency: 'crystals',
     color: '#a78bfa',
   },
+  chaos_crown: {
+    id: 'chaos_crown',
+    name: 'Corona del Caos',
+    desc: '+45% carga del Medidor Caos y +25% Esencia',
+    cost: 26,
+    currency: 'crystals',
+    color: '#f472b6',
+  },
+  vamp_heart: {
+    id: 'vamp_heart',
+    name: 'Corazón Vampírico',
+    desc: 'Cada 45 bajas recupera +1 ♥ (o escudo si estás lleno)',
+    cost: 680,
+    currency: 'coins',
+    color: '#f43f5e',
+  },
+  time_anchor: {
+    id: 'time_anchor',
+    name: 'Ancla Temporal',
+    desc: '+40% duración de Power-Ups y Eventos Caos',
+    cost: 24,
+    currency: 'crystals',
+    color: '#c084fc',
+  },
+  aether_mirror: {
+    id: 'aether_mirror',
+    name: 'Espejo Etéreo',
+    desc: '18% prob. de reflejar proyectiles enemigos como daño',
+    cost: 760,
+    currency: 'coins',
+    color: '#2dd4bf',
+  },
 };
 
 export interface AchievementDef {
@@ -607,6 +956,10 @@ export const ACHIEVEMENT_DEFS: AchievementDef[] = [
   { id: 'collector_skins', name: 'Coleccionista', desc: 'Desbloquea 3 skins de núcleo', rewardCoins: 250, rewardCrystals: 3 },
   { id: 'relic_seeker', name: 'Buscador de Reliquias', desc: 'Desbloquea 2 reliquias Shuttle', rewardCoins: 260, rewardCrystals: 4 },
   { id: 'shuttle_clear', name: 'Maestro Pesadilla', desc: 'Supera una fase en Pesadilla', rewardCoins: 400, rewardCrystals: 5 },
+  { id: 'chaos_tamer', name: 'Domador del Caos', desc: 'Activa 5 Eventos del Caos', rewardCoins: 450, rewardCrystals: 5 },
+  { id: 'elite_hunter', name: 'Cazador de Élites', desc: 'Elimina 15 enemigos Élites', rewardCoins: 500, rewardCrystals: 6 },
+  { id: 'ascended', name: 'Ascendido', desc: 'Realiza tu primera Ascensión', rewardCoins: 600, rewardCrystals: 8 },
+  { id: 'mimic_caught', name: 'Cazatesoros', desc: 'Derrota un Mímico Dorado', rewardCoins: 380, rewardCrystals: 4 },
 ];
 
 export interface BestiaryEntry {
@@ -628,7 +981,11 @@ export const BESTIARY_ENTRIES: BestiaryEntry[] = [
   { type: 'sniper', name: 'Francotirador', role: 'Distancia', tip: 'Esquiva su línea láser roja con Dash.', color: '#facc15' },
   { type: 'healer', name: 'Médico', role: 'Soporte', tip: 'Cura aliados cercanos: elimínalo primero.', color: '#4ade80' },
   { type: 'parasite', name: 'Parásito', role: 'Saboteador', tip: 'Si se adhiere frena tus anillos; usa Pulso.', color: '#e879f9' },
-  { type: 'boss', name: 'Jefes Shuttle', role: 'Amenaza', tip: '7 patrones únicos con fase 2 furiosa.', color: '#f43f5e' },
+  { type: 'teleporter', name: 'Teleportador', role: 'Salto', tip: 'Se teletransporta hacia el núcleo; usa Crio o Pulso.', color: '#a78bfa' },
+  { type: 'necro', name: 'Nigromante', role: 'Invocador', tip: 'Invoca esbirros oscuros; elimínalo pronto.', color: '#c084fc' },
+  { type: 'magnetar', name: 'Magnetar', role: 'Gravedad', tip: 'Resiste empujes; usa Plasma, Vacío o Sierra.', color: '#2dd4bf' },
+  { type: 'mimic', name: 'Mímico Dorado', role: 'Tesoro', tip: 'Huye rápido: suelta oro, cristal y Power-Up.', color: '#facc15' },
+  { type: 'boss', name: 'Jefes Shuttle', role: 'Amenaza', tip: '9 patrones únicos incluyendo Heraldo y Soberano del Caos.', color: '#f43f5e' },
 ];
 
 export interface SkillDefinition {
@@ -752,6 +1109,9 @@ export const MODIFIER_DEFS: Record<ModifierId, ModifierDefinition> = {
   total_eclipse: { id: 'total_eclipse', name: 'Eclipse Total', short: 'ECLIPSE', color: '#c084fc', desc: 'Penumbra intensa y doble probabilidad de cristales' },
   overheat: { id: 'overheat', name: 'Sobrecalentamiento', short: 'CALOR', color: '#fb923c', desc: 'Enemigos rápidos que estallan en fuego al morir' },
   blitz: { id: 'blitz', name: 'Invasión Relámpago', short: 'BLITZ', color: '#22d3ee', desc: 'Más velocistas y drops triples de monedas' },
+  elite_rain: { id: 'elite_rain', name: 'Lluvia de Élites', short: 'ÉLITES', color: '#fbbf24', desc: 'Triple probabilidad de élites y más Esencia' },
+  cosmic_pulse: { id: 'cosmic_pulse', name: 'Pulso Cósmico', short: 'PULSO', color: '#2dd4bf', desc: 'Medidor Caos y Sobrecarga cargan +50%' },
+  pure_chaos: { id: 'pure_chaos', name: 'Caos Puro', short: 'CAOS+', color: '#f472b6', desc: 'Todos los efectos intensificados · ×2 recompensa' },
 };
 
 export const MODIFIER_ROTATION: ModifierId[] = [
@@ -764,6 +1124,9 @@ export const MODIFIER_ROTATION: ModifierId[] = [
   'total_eclipse',
   'overheat',
   'blitz',
+  'elite_rain',
+  'cosmic_pulse',
+  'pure_chaos',
 ];
 
 export interface PermNodeDef {
@@ -906,10 +1269,11 @@ export function getRunUpgradeCost(kind: string, level: number): number {
 }
 
 export const MODE_LABELS: Record<GameMode, { name: string; desc: string }> = {
-  campaign: { name: 'Campaña', desc: '20 fases con jefes y 4 mundos Shuttle' },
+  campaign: { name: 'Campaña', desc: '25 fases con 9 jefes y 6 mundos Shuttle' },
   infinite: { name: 'Infinito', desc: 'Supervivencia continua sin fases ni límite' },
-  bossrush: { name: 'Boss Rush', desc: '7 jefes continuos · -55% oro, +cristales' },
+  bossrush: { name: 'Boss Rush', desc: '9 jefes continuos · -55% oro, +cristales y Esencia' },
   daily: { name: 'Diario', desc: 'Reto offline del día con gran recompensa' },
+  chaos: { name: 'Caos', desc: 'Eventos Caos en vivo, élites y +80% recompensas' },
 };
 
 export const BOSS_NAMES = [
@@ -920,6 +1284,8 @@ export const BOSS_NAMES = [
   'Soberano Prisma',
   'Emperador de Magma',
   'Oráculo del Eclipse',
+  'Heraldo del Abismo',
+  'Soberano del Caos',
 ];
 
 export const DEFAULT_RINGS: [RingConfig, RingConfig, RingConfig] = [
@@ -997,7 +1363,22 @@ export function createEmptyEnemyKills(): Record<EnemyType, number> {
     sniper: 0,
     healer: 0,
     parasite: 0,
+    teleporter: 0,
+    necro: 0,
+    magnetar: 0,
+    mimic: 0,
     boss: 0,
+  };
+}
+
+export function createDefaultEnhances(): Record<EnhanceId, number> {
+  return {
+    chaos_edge: 0,
+    astral_echo: 0,
+    shuttle_battery: 0,
+    aether_aegis: 0,
+    dark_fortune: 0,
+    living_overdrive: 0,
   };
 }
 
@@ -1012,6 +1393,8 @@ export function createDefaultSave(): SaveData {
     version: SAVE_VERSION,
     coins: 90,
     crystals: 4,
+    chaosEssence: 0,
+    ascensions: 0,
     coreLevel: 1,
     bladeLevels: {
       steel: 1,
@@ -1023,7 +1406,11 @@ export function createDefaultSave(): SaveData {
       vortex: 1,
       crystal: 1,
       plasma: 1,
+      void: 1,
+      solar: 1,
+      chaos: 1,
     },
+    enhances: createDefaultEnhances(),
     rings: cloneRings(DEFAULT_RINGS),
     rotationMode: 'counter',
     selectedWorld: 'cryo',
@@ -1081,13 +1468,16 @@ export function createDefaultSave(): SaveData {
         ],
       },
     ],
-    bestStage: { campaign: 1, infinite: 1, bossrush: 1, daily: 1 },
-    lastStage: { campaign: 1, infinite: 1, bossrush: 1, daily: 1 },
-    bestScore: { campaign: 0, infinite: 0, bossrush: 0, daily: 0 },
+    bestStage: { campaign: 1, infinite: 1, bossrush: 1, daily: 1, chaos: 1 },
+    lastStage: { campaign: 1, infinite: 1, bossrush: 1, daily: 1, chaos: 1 },
+    bestScore: { campaign: 0, infinite: 0, bossrush: 0, daily: 0, chaos: 0 },
     bestStreak: 0,
     totalRuns: 0,
     totalKills: 0,
     totalBosses: 0,
+    totalElites: 0,
+    totalChaosEvents: 0,
+    totalMimics: 0,
     totalDamage: 0,
     totalTimeSec: 0,
     totalSynergies: 0,

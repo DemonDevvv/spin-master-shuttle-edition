@@ -175,6 +175,19 @@ class SynthAudioEngine {
     } else if (blade === 'plasma') {
       this.tone(this.jitter(520), 140, 0.11, 'sawtooth', isCrit ? 0.062 : 0.042, 0, pan);
       this.noiseBurst(this.jitter(3100, 0.06), 'bandpass', 1.5, 0.06, 0.048, 0, pan);
+    } else if (blade === 'void') {
+      this.tone(this.jitter(190), 82, 0.12, 'sine', isCrit ? 0.095 : 0.065, 0, pan);
+      this.tone(this.jitter(380), 145, 0.09, 'triangle', 0.045, 0.008, pan);
+      this.noiseBurst(this.jitter(950, 0.08), 'lowpass', 2.0, 0.075, 0.05, 0, pan);
+    } else if (blade === 'solar') {
+      this.tone(this.jitter(isCrit ? 980 : 680), 310, 0.1, 'triangle', isCrit ? 0.09 : 0.06, 0, pan);
+      this.tone(this.jitter(1320), 880, 0.08, 'sine', 0.045, 0.008, pan);
+      this.noiseBurst(this.jitter(2900, 0.07), 'bandpass', 1.3, 0.07, 0.05, 0, pan);
+    } else if (blade === 'chaos') {
+      const f = this.jitter(360 + Math.random() * 1100, 0.05);
+      this.tone(f, f * 0.45, 0.1, 'sawtooth', isCrit ? 0.068 : 0.044, 0, pan);
+      this.tone(f * 1.4, f * 2.1, 0.07, 'triangle', 0.036, 0.008, pan);
+      this.noiseBurst(this.jitter(3400, 0.15), 'bandpass', 2.0, 0.06, 0.048, 0, pan);
     } else {
       // Crisp katana steel clang + sub impact
       this.tone(this.jitter(isCrit ? 1180 : 690), this.jitter(isCrit ? 340 : 210), 0.078, 'triangle', isCrit ? 0.085 : 0.055, 0, pan);
@@ -365,6 +378,40 @@ class SynthAudioEngine {
   playSniperShot(): void {
     this.tone(1480, 260, 0.18, 'sawtooth', 0.075, 0);
     this.noiseBurst(4200, 'highpass', 1.8, 0.1, 0.06, 0);
+  }
+
+  playChaosEvent(): void {
+    this.tone(110, 440, 0.32, 'sawtooth', 0.09, 0);
+    this.tone(220, 880, 0.36, 'triangle', 0.08, 0.06);
+    this.tone(660, 1320, 0.28, 'sine', 0.075, 0.16);
+    this.noiseBurst(1900, 'bandpass', 1.8, 0.38, 0.12, 0);
+  }
+
+  playEliteKill(pan?: number): void {
+    this.tone(330, 660, 0.16, 'triangle', 0.095, 0, pan);
+    this.tone(660, 990, 0.22, 'sine', 0.09, 0.05, pan);
+    this.tone(1320, 1760, 0.24, 'sine', 0.065, 0.1, pan);
+    this.noiseBurst(2800, 'bandpass', 1.4, 0.18, 0.09, 0, pan);
+  }
+
+  playAscend(): void {
+    const chord = [261.63, 329.63, 392.0, 523.25, 659.25, 1046.5];
+    chord.forEach((f, idx) => {
+      this.tone(f, f * 1.25, 0.45, idx % 2 === 0 ? 'triangle' : 'sine', 0.095, idx * 0.07);
+    });
+    this.noiseBurst(3200, 'highpass', 1.0, 0.52, 0.11, 0.1);
+  }
+
+  playEnhance(): void {
+    this.tone(440, 880, 0.12, 'triangle', 0.085, 0);
+    this.tone(880, 1320, 0.18, 'sine', 0.08, 0.06);
+    this.tone(1320, 1760, 0.2, 'sine', 0.055, 0.12);
+  }
+
+  playFreezeAll(): void {
+    this.tone(1760, 640, 0.28, 'triangle', 0.1, 0);
+    this.tone(2637, 1320, 0.34, 'sine', 0.075, 0.04);
+    this.noiseBurst(4800, 'highpass', 2.0, 0.26, 0.1, 0);
   }
 
   playError(): void {
