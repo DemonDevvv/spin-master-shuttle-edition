@@ -80,17 +80,19 @@ function isSafeHttpUrl(url: unknown): url is string {
  * appended by older error/manifest formatting before handing a URL to Capacitor. */
 function normalizeOtaZipUrl(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
-  const cleaned = value.trim().replace(/[.)\\]]+$/, '');
+  const cleaned = value.trim().replace(/[.)\]]+$/, '');
   try {
     const url = new URL(cleaned);
+    const expectedPrefix = '/DemonDevvv/spin-master-shuttle-edition/ota/';
+    const fileName = url.pathname.startsWith(expectedPrefix) ? url.pathname.slice(expectedPrefix.length) : '';
+    const validFile = fileName === 'dist.zip' || /^dist-b\d+\.zip$/.test(fileName);
     if (url.protocol !== 'https:' || url.hostname !== 'raw.githubusercontent.com') return undefined;
-    if (url.search || url.hash || !/^\\/DemonDevvv\\/spin-master-shuttle-edition\\/ota\\/(?:dist(?:-b\\d+)?\\.zip)$/.test(url.pathname)) return undefined;
+    if (url.search || url.hash || !validFile) return undefined;
     return url.toString();
   } catch {
     return undefined;
   }
 }
-
 function getUpdaterPlugin(): CapacitorUpdaterPlugin | null {
   if (typeof window === 'undefined') return null;
   const cap = (window as WindowWithCapacitor).Capacitor;
