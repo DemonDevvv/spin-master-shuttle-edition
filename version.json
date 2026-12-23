@@ -1,7 +1,6 @@
 {
-  "versionCode": 9,
-  "versionName": "6.0.0",
-  "title": "Spin Master v6 disponible",
-  "notes": "V6 — OTA más fiable con reintento automático usando el ZIP estable; manifiesto y versión sincronizados; progresión de hojas y alquimia oro→esencia integradas; el motor Canvas se pausa en segundo plano para ahorrar batería y evita saltos al volver; documentación completa.",
-  "downloadUrl": "https://github.com/DemonDevvv/spin-master-shuttle-edition/actions/workflows/build-apk-exe.yml"
+  "versionCode": 10,
+  "versionName": "6.1.0",
+  "title": "Spin Master v6.1 disponible",
+  "notes": "V6.1 — actualización de prueba OTA; pausa en segundo plano más robusta, libera controles retenidos al cambiar de app y evita duplicar el bucle de animación. Ajustes menores de estabilidad."
 }
