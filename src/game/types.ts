@@ -1,10 +1,22 @@
 export type GamePhase = 'title' | 'playing' | 'paused' | 'stage_clear' | 'gameover' | 'victory';
 
-export type GameMode = 'campaign' | 'infinite' | 'bossrush' | 'daily' | 'chaos';
+export type GameMode = 'campaign' | 'infinite' | 'bossrush' | 'daily' | 'chaos' | 'story' | 'horde' | 'rush';
 
-export type WorldId = 'cryo' | 'magma' | 'volt' | 'eclipse' | 'aether' | 'abyss';
+export type LangCode = 'es' | 'en' | 'pt' | 'fr' | 'de' | 'it' | 'ja' | 'ko' | 'zh' | 'ru';
 
-export type DifficultyId = 'relax' | 'normal' | 'shuttle' | 'chaos';
+export type ComboRank = 'C' | 'B' | 'A' | 'S' | 'SS' | 'Ω';
+
+export type DroneId =
+  | 'drone_laser'
+  | 'drone_frost'
+  | 'drone_repair'
+  | 'drone_nova'
+  | 'drone_vamp'
+  | 'drone_gold';
+
+export type WorldId = 'cryo' | 'magma' | 'volt' | 'eclipse' | 'aether' | 'abyss' | 'chrono_city' | 'omega_rift';
+
+export type DifficultyId = 'relax' | 'normal' | 'shuttle' | 'chaos' | 'omega';
 
 export type GraphicsQuality = 'low' | 'standard' | 'ultra';
 
@@ -20,13 +32,21 @@ export type BladeType =
   | 'plasma'
   | 'void'
   | 'solar'
-  | 'chaos';
+  | 'chaos'
+  | 'eclipse'
+  | 'gravity'
+  | 'chrono'
+  | 'omega'
+  | 'nova_star'
+  | 'blood_scythe'
+  | 'quantum_disc'
+  | 'infinity_blade';
 
 export type RingDirection = 'cw' | 'ccw';
 
-export type SkillId = 'pulse' | 'overdrive' | 'storm' | 'vault';
+export type SkillId = 'pulse' | 'overdrive' | 'storm' | 'vault' | 'blackhole' | 'laser' | 'chrono' | 'meteor';
 
-export type SynergyId = 'tornado' | 'nova' | 'fracture';
+export type SynergyId = 'tornado' | 'nova' | 'fracture' | 'singularity' | 'cataclysm' | 'timelock';
 
 export type RingSynergyId =
   | 'thermal_shock'
@@ -36,7 +56,15 @@ export type RingSynergyId =
   | 'solar_eclipse'
   | 'chaos_convergence'
   | 'frost_saw'
-  | 'thunder_vortex';
+  | 'thunder_vortex'
+  | 'event_horizon'
+  | 'time_eclipse'
+  | 'omega_nova'
+  | 'chrono_storm'
+  | 'crimson_eclipse'
+  | 'quantum_nova'
+  | 'infinity_paradox'
+  | 'temporal_void';
 
 export type EnemyType =
   | 'basic'
@@ -53,6 +81,9 @@ export type EnemyType =
   | 'necro'
   | 'magnetar'
   | 'mimic'
+  | 'twin'
+  | 'colossus'
+  | 'bomber'
   | 'boss';
 
 export type EliteAffix = 'none' | 'armored' | 'swift' | 'vampiric' | 'explosive';
@@ -75,7 +106,14 @@ export type EnhanceId =
   | 'living_overdrive'
   | 'blade_resonance'
   | 'essence_siphon'
-  | 'synergy_forge';
+  | 'synergy_forge'
+  | 'omega_core'
+  | 'chrono_matrix'
+  | 'story_wisdom'
+  | 'drone_command'
+  | 'card_master'
+  | 'omega_luck'
+  | 'shield_regen';
 
 export type ModifierId =
   | 'none'
@@ -101,7 +139,15 @@ export type CoreSkinId =
   | 'obsidian'
   | 'aurora'
   | 'chaos'
-  | 'aether';
+  | 'aether'
+  | 'omega'
+  | 'eclipse_v4'
+  | 'chrono_v4'
+  | 'nebula'
+  | 'crimson_king'
+  | 'cyber_neon'
+  | 'golden_god'
+  | 'infinity_core';
 
 export type RelicId =
   | 'cryo_fang'
@@ -117,7 +163,31 @@ export type RelicId =
   | 'time_anchor'
   | 'aether_mirror'
   | 'harmony_core'
-  | 'alchemist_orb';
+  | 'alchemist_orb'
+  | 'omega_sigil'
+  | 'chrono_heart'
+  | 'star_compass'
+  | 'gravity_anchor'
+  | 'vamp_fang_v4'
+  | 'omega_battery'
+  | 'lucky_dice'
+  | 'giant_ring'
+  | 'mirror_shield'
+  | 'nova_prism';
+
+export type TacticalCardId =
+  | 'card_omega_dmg'
+  | 'card_turbo_spin'
+  | 'card_extra_blade'
+  | 'card_crit_surge'
+  | 'card_aegis_shield'
+  | 'card_vamp_touch'
+  | 'card_gold_rush'
+  | 'card_crystal_rain'
+  | 'card_drone_overclock'
+  | 'card_cooldown_cut'
+  | 'card_chain_bolt'
+  | 'card_nova_blast';
 
 export type PickupType =
   | 'nutrient'
@@ -168,7 +238,19 @@ export type AchievementId =
   | 'spin_collector'
   | 'spin_master'
   | 'synergy_architect'
-  | 'alchemy_user';
+  | 'alchemy_user'
+  | 'story_act1'
+  | 'story_hero'
+  | 'omega_arsenal'
+  | 'drone_commander'
+  | 'wheel_spinner'
+  | 'card_collector'
+  | 'mode_horde_10'
+  | 'mode_rush_master'
+  | 'all_drones_6'
+  | 'story_act8'
+  | 'pilot_legend'
+  | 'infinity_wielder';
 
 export type DailyMissionMetric = 'kills' | 'synergies' | 'shuttle' | 'crits' | 'bosses';
 
@@ -188,7 +270,15 @@ export interface DailyProgress {
   completedChallenge: boolean;
   streakDays: number;
   lastClaimDate: string;
+  freeWheelDate: string;
   missions: DailyMissionState[];
+}
+
+export interface StoryProgress {
+  unlockedChapter: number;
+  stars: Record<number, number>;
+  claimedMilestones: number[];
+  lastChapter: number;
 }
 
 export interface RingConfig {
@@ -203,7 +293,7 @@ export interface BuildPreset {
   id: number;
   name: string;
   coreSkin: CoreSkinId;
-  rings: [RingConfig, RingConfig, RingConfig];
+  rings: RingConfig[];
   rotationMode: 'cw' | 'ccw' | 'counter';
 }
 
@@ -240,7 +330,7 @@ export interface SaveData {
   unlockedBlades: BladeType[];
   bladeLevels: Record<BladeType, number>;
   enhances: Record<EnhanceId, number>;
-  rings: [RingConfig, RingConfig, RingConfig];
+  rings: RingConfig[];
   rotationMode: 'cw' | 'ccw' | 'counter';
   selectedWorld: WorldId;
   difficulty: DifficultyId;
@@ -248,11 +338,14 @@ export interface SaveData {
   unlockedSkins: CoreSkinId[];
   unlockedRelics: RelicId[];
   equippedRelics: RelicId[];
+  unlockedDrones: DroneId[];
+  equippedDrones: DroneId[];
+  droneLevels: Record<DroneId, number>;
   unlockedAchievements: AchievementId[];
   claimedAchievements: AchievementId[];
   enemyKillsByType: Record<EnemyType, number>;
   tree: PermanentTreeState;
-  presets: [BuildPreset, BuildPreset, BuildPreset];
+  presets: BuildPreset[];
   bestStage: Record<GameMode, number>;
   lastStage: Record<GameMode, number>;
   bestScore: Record<GameMode, number>;
@@ -269,6 +362,9 @@ export interface SaveData {
   totalShuttleBursts: number;
   totalUpgradesPurchased: number;
   totalAlchemyUses: number;
+  totalWheelSpins: number;
+  totalCardsPicked: number;
+  story: StoryProgress;
   daily: DailyProgress;
   settings: {
     muted: boolean;
@@ -276,6 +372,9 @@ export interface SaveData {
     trails: boolean;
     speed: 1 | 1.5 | 2;
     graphics: GraphicsQuality;
+    lang: LangCode;
+    autoSkills: boolean;
+    tutorialSeen: boolean;
   };
 }
 
@@ -375,6 +474,18 @@ export interface HudSnapshot {
   vibration: boolean;
   trails: boolean;
   graphics: GraphicsQuality;
+  lang: LangCode;
+  autoSkills: boolean;
+  tutorialSeen: boolean;
+  rank: ComboRank;
+  storyChapterId: number;
+  rushTimeLeft: number;
+  pendingCards: TacticalCardId[];
+  activeCards: Record<TacticalCardId, number>;
+  wheelFreeReady: boolean;
+  pilotLevel: number;
+  pilotTitle: string;
+  pilotBonusPct: number;
   modifier: ModifierId;
   activeRingSynergies: RingSynergyId[];
   boss: BossHudState | null;
@@ -387,17 +498,20 @@ export interface HudSnapshot {
   coreLevel: number;
   unlockedBlades: BladeType[];
   bladeLevels: Record<BladeType, number>;
-  rings: [RingConfig, RingConfig, RingConfig];
+  rings: RingConfig[];
   rotationMode: 'cw' | 'ccw' | 'counter';
   selectedSkin: CoreSkinId;
   unlockedSkins: CoreSkinId[];
   unlockedRelics: RelicId[];
   equippedRelics: RelicId[];
+  unlockedDrones: DroneId[];
+  equippedDrones: DroneId[];
+  droneLevels: Record<DroneId, number>;
   unlockedAchievements: AchievementId[];
   claimedAchievements: AchievementId[];
   enemyKillsByType: Record<EnemyType, number>;
   tree: PermanentTreeState;
-  presets: [BuildPreset, BuildPreset, BuildPreset];
+  presets: BuildPreset[];
   bestStage: Record<GameMode, number>;
   lastStage: Record<GameMode, number>;
   bestScore: Record<GameMode, number>;
@@ -414,7 +528,10 @@ export interface HudSnapshot {
     totalSynergies: number;
     totalShuttleBursts: number;
     totalAlchemyUses: number;
+    totalWheelSpins: number;
+    totalCardsPicked: number;
   };
+  story: StoryProgress;
   daily: DailyProgress;
   continueCost: number;
   totalUpgrades: number;

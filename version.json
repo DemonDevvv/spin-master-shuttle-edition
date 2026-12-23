@@ -1,7 +1,7 @@
 {
-  "versionCode": 5,
-  "versionName": "3.2.0",
+  "versionCode": 6,
+  "versionName": "4.0.0",
   "title": "Actualización disponible",
-  "notes": "v3.2 — Sinergias Interactivas & Armería: ¡Toca cualquier sinergia de anillos para equiparla al instante! Build Caos ahora rota inteligentemente entre todas tus sinergias desbloqueadas, 2 nuevas sinergias (Ventisca Aserrada y Ciclón Voltaico), Armonía de Anillos (+10%/+25% daño), Enhance Forja de Sinergias, 2 nuevas reliquias (Núcleo Armónico y Orbe del Alquimista), 4 nuevos logros, botón +5 en Ficha del Spin y Aura de Sinergia en arena.",
+  "notes": "ULTRA MEGA PLUS v4.0 — Omega Saga: Modo Historia épico (6 Actos · 30 capítulos · escenas con personajes · estrellas · hitos), traducción completa a 10 idiomas, 4 nuevos spins (Eclipse, Gravedad, Crono, Omega), 4 sinergias nuevas (12 totales), 3 Drones Compañeros orbitales, 3 Enhances, 4 Reliquias, 4 Skins, 2 Jefes nuevos (Arquitecto Crono y Titán Omega), sistema de Rango C→Ω y 5 slots de presets.",
   "downloadUrl": "https://github.com/DemonDevvv/spin-master-shuttle-edition/actions/workflows/build-apk-exe.yml"
 }

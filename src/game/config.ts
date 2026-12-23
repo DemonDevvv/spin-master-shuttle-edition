@@ -2,9 +2,11 @@ import {
   AchievementId,
   BladeType,
   ChaosEventId,
+  ComboRank,
   CoreSkinId,
   DailyMissionState,
   DifficultyId,
+  DroneId,
   EnemyType,
   EnhanceId,
   GameMode,
@@ -17,8 +19,10 @@ import {
   SaveData,
   SkillId,
   SynergyId,
+  TacticalCardId,
   WorldId,
 } from './types';
+import { detectInitialLang } from './i18n';
 
 export const SAVE_KEY = 'spin_master_shuttle_v2';
 export const SAVE_VERSION = 2;
@@ -30,21 +34,226 @@ export const ARENA_H = 960;
 export const CORE_X = 270;
 export const CORE_Y = 480;
 export const CORE_RADIUS = 38;
-export const MAX_CAMPAIGN_STAGES = 25;
+export const MAX_CAMPAIGN_STAGES = 70;
+export const MAX_RINGS = 12;
 export const MAX_EQUIPPED_RELICS = 3;
+export const MAX_EQUIPPED_DRONES = 2;
 export const UPGRADES_PER_HEART = 14;
 export const BASE_HEART_REGEN_SEC = 35;
 export const LEVEL_COST_MULT = 1.15;
 export const BOSS_RUSH_COIN_MULT = 0.45;
+export const CAMPAIGN_ECONOMY_SCALE = 0.44; // -56% en campaña y recompensas altas
 export const DASH_COOLDOWN_SEC = 2.5;
 export const SHUTTLE_BURST_DURATION = 4.5;
-export const STAGE_DIFFICULTY_STEP = 0.03; // +3% dificultad por cada stage
+export const STAGE_DIFFICULTY_STEP = 0.09; // +9% dificultad por cada stage
 export const ALCHEMY_GOLD_TO_ESSENCE_COST = 400;
 export const ALCHEMY_ESSENCE_GAIN = 5;
 export const STARTER_BLADES: BladeType[] = ['steel', 'ice'];
 
 export function getAlchemyCost(hasAlchemistOrb: boolean): number {
   return hasAlchemistOrb ? Math.round(ALCHEMY_GOLD_TO_ESSENCE_COST * 0.75) : ALCHEMY_GOLD_TO_ESSENCE_COST;
+}
+
+export function getComboRank(streak: number): ComboRank {
+  if (streak >= 50) return 'Ω';
+  if (streak >= 35) return 'SS';
+  if (streak >= 22) return 'S';
+  if (streak >= 14) return 'A';
+  if (streak >= 7) return 'B';
+  return 'C';
+}
+
+export function getComboRankBonus(rank: ComboRank): number {
+  if (rank === 'Ω') return 1.6;
+  if (rank === 'SS') return 1.4;
+  if (rank === 'S') return 1.25;
+  if (rank === 'A') return 1.15;
+  if (rank === 'B') return 1.07;
+  return 1.0;
+}
+
+export interface DroneDefinition {
+  id: DroneId;
+  name: string;
+  desc: string;
+  cost: number;
+  currency: 'coins' | 'crystals';
+  color: string;
+  fireCd: number;
+}
+
+export const WHEEL_SPIN_COST = 250;
+
+export interface WheelWedgeDef {
+  id: string;
+  label: string;
+  color: string;
+  kind: 'coins' | 'crystals' | 'essence' | 'jackpot';
+  coins: number;
+  crystals: number;
+  essence: number;
+}
+
+export const WHEEL_WEDGES: WheelWedgeDef[] = [
+  { id: 'w1', label: '155 Oro', color: '#f59e0b', kind: 'coins', coins: 155, crystals: 0, essence: 0 },
+  { id: 'w2', label: '3 ♦', color: '#8b5cf6', kind: 'crystals', coins: 0, crystals: 3, essence: 0 },
+  { id: 'w3', label: '4 Esencia', color: '#e879f9', kind: 'essence', coins: 0, crystals: 0, essence: 4 },
+  { id: 'w4', label: '330 Oro', color: '#eab308', kind: 'coins', coins: 330, crystals: 0, essence: 0 },
+  { id: 'w5', label: '8 Esencia', color: '#ec4899', kind: 'essence', coins: 0, crystals: 0, essence: 8 },
+  { id: 'w6', label: '530 Oro', color: '#fb923c', kind: 'coins', coins: 530, crystals: 0, essence: 0 },
+  { id: 'w7', label: '10 ♦', color: '#38bdf8', kind: 'crystals', coins: 0, crystals: 10, essence: 0 },
+  { id: 'w8', label: 'OMEGA!', color: '#f43f5e', kind: 'jackpot', coins: 660, crystals: 12, essence: 12 },
+];
+
+export interface TacticalCardDef {
+  id: TacticalCardId;
+  name: string;
+  desc: string;
+  color: string;
+  tag: string;
+}
+
+export const TACTICAL_CARD_ORDER: TacticalCardId[] = [
+  'card_omega_dmg',
+  'card_turbo_spin',
+  'card_extra_blade',
+  'card_crit_surge',
+  'card_aegis_shield',
+  'card_vamp_touch',
+  'card_gold_rush',
+  'card_crystal_rain',
+  'card_drone_overclock',
+  'card_cooldown_cut',
+  'card_chain_bolt',
+  'card_nova_blast',
+];
+
+export const TACTICAL_CARD_DEFS: Record<TacticalCardId, TacticalCardDef> = {
+  card_omega_dmg: { id: 'card_omega_dmg', name: 'Filo Titanio', desc: '+35% daño global este run', color: '#fb7185', tag: 'ATAQUE' },
+  card_turbo_spin: { id: 'card_turbo_spin', name: 'Hélice Sónica', desc: '+30% velocidad de giro', color: '#38bdf8', tag: 'VELOC.' },
+  card_extra_blade: { id: 'card_extra_blade', name: 'Arsenal Extra', desc: '+1 cuchilla en cada anillo', color: '#facc15', tag: 'ANILLO' },
+  card_crit_surge: { id: 'card_crit_surge', name: 'Ojo de Águila', desc: '+15% prob. crítico y +35% daño crít.', color: '#e879f9', tag: 'CRÍT.' },
+  card_aegis_shield: { id: 'card_aegis_shield', name: 'Bóveda Solar', desc: '+3 Escudos y cura +2 ♥ ahora', color: '#34d399', tag: 'DEFENSA' },
+  card_vamp_touch: { id: 'card_vamp_touch', name: 'Sifón Carmesí', desc: 'Regenera +1 ♥ cada 22 bajas', color: '#f43f5e', tag: 'VIDA' },
+  card_gold_rush: { id: 'card_gold_rush', name: 'Fiebre del Oro', desc: '+25% oro y +40 oro inmediato', color: '#fbbf24', tag: 'BOTÍN' },
+  card_crystal_rain: { id: 'card_crystal_rain', name: 'Lluvia Estelar', desc: '+3 ♦ Cristales y +2 Esencia ahora', color: '#a78bfa', tag: 'TESORO' },
+  card_drone_overclock: { id: 'card_drone_overclock', name: 'Red de Drones', desc: '+45% potencia y cadencia Drones', color: '#22d3ee', tag: 'DRON' },
+  card_cooldown_cut: { id: 'card_cooldown_cut', name: 'Reloj Cero', desc: '-25% recarga de todas las Skills', color: '#2dd4bf', tag: 'SKILL' },
+  card_chain_bolt: { id: 'card_chain_bolt', name: 'Núcleo Rayo', desc: 'Cada golpe dispara rayos en cadena', color: '#fde047', tag: 'RAYO' },
+  card_nova_blast: { id: 'card_nova_blast', name: 'Pulso Nova', desc: 'Explosión radial cada 5 impactos', color: '#fb923c', tag: 'ÁREA' },
+};
+
+export function createEmptyActiveCards(): Record<TacticalCardId, number> {
+  return {
+    card_omega_dmg: 0,
+    card_turbo_spin: 0,
+    card_extra_blade: 0,
+    card_crit_surge: 0,
+    card_aegis_shield: 0,
+    card_vamp_touch: 0,
+    card_gold_rush: 0,
+    card_crystal_rain: 0,
+    card_drone_overclock: 0,
+    card_cooldown_cut: 0,
+    card_chain_bolt: 0,
+    card_nova_blast: 0,
+  };
+}
+
+export function getPilotInfo(save: Pick<SaveData, 'totalKills' | 'totalBosses' | 'ascensions' | 'story'>): {
+  level: number;
+  title: string;
+  bonusPct: number;
+} {
+  const storyStars = Object.values(save.story?.stars || {}).reduce((a, b) => a + b, 0);
+  const pts = Math.floor(save.totalKills / 25) + save.totalBosses * 3 + (save.ascensions || 0) * 18 + storyStars * 2;
+  const level = Math.max(1, Math.min(99, 1 + Math.floor(pts / 8)));
+  const title =
+    level >= 40
+      ? 'Arquitecto Ω'
+      : level >= 25
+      ? 'Leyenda Estelar'
+      : level >= 15
+      ? 'Comandante'
+      : level >= 7
+      ? 'Centinela'
+      : 'Recluta';
+  return {
+    level,
+    title,
+    bonusPct: Math.min(50, (level - 1) * 2),
+  };
+}
+
+export const DRONE_ORDER: DroneId[] = [
+  'drone_laser',
+  'drone_frost',
+  'drone_repair',
+  'drone_nova',
+  'drone_vamp',
+  'drone_gold',
+];
+
+export const DRONE_DEFS: Record<DroneId, DroneDefinition> = {
+  drone_laser: {
+    id: 'drone_laser',
+    name: 'Dron Láser',
+    desc: 'Dispara rayos perforantes al enemigo más cercano',
+    cost: 420,
+    currency: 'coins',
+    color: '#38bdf8',
+    fireCd: 1.15,
+  },
+  drone_frost: {
+    id: 'drone_frost',
+    name: 'Dron Crio',
+    desc: 'Lanza esquirlas heladas que ralentizan y congelan',
+    cost: 14,
+    currency: 'crystals',
+    color: '#67e8f9',
+    fireCd: 1.55,
+  },
+  drone_repair: {
+    id: 'drone_repair',
+    name: 'Dron Médico',
+    desc: 'Genera +1 escudo periódico y acelera regeneración',
+    cost: 22,
+    currency: 'crystals',
+    color: '#34d399',
+    fireCd: 18,
+  },
+  drone_nova: {
+    id: 'drone_nova',
+    name: 'Dron Nova',
+    desc: 'Lanza bombas de plasma explosivas en área',
+    cost: 760,
+    currency: 'coins',
+    color: '#fb923c',
+    fireCd: 2.1,
+  },
+  drone_vamp: {
+    id: 'drone_vamp',
+    name: 'Dron Vampiro',
+    desc: 'Absorbe vida al disparar y cura +1 ♥ periódicamente',
+    cost: 28,
+    currency: 'crystals',
+    color: '#f43f5e',
+    fireCd: 1.65,
+  },
+  drone_gold: {
+    id: 'drone_gold',
+    name: 'Dron Midas',
+    desc: 'Atrae monedas por toda la arena y +25% botín de oro',
+    cost: 950,
+    currency: 'coins',
+    color: '#fbbf24',
+    fireCd: 1.85,
+  },
+};
+
+export function getDroneUpgradeCost(id: DroneId, level: number): number {
+  const base = id === 'drone_laser' ? 160 : id === 'drone_frost' ? 200 : 240;
+  return Math.round(base * Math.pow(1.45, Math.max(0, level - 1)));
 }
 
 export interface PowerUpMeta {
@@ -166,6 +375,13 @@ export const ENHANCE_ORDER: EnhanceId[] = [
   'blade_resonance',
   'essence_siphon',
   'synergy_forge',
+  'omega_core',
+  'chrono_matrix',
+  'story_wisdom',
+  'drone_command',
+  'card_master',
+  'omega_luck',
+  'shield_regen',
 ];
 
 export const ENHANCE_DEFS: Record<EnhanceId, EnhanceDef> = {
@@ -259,6 +475,76 @@ export const ENHANCE_DEFS: Record<EnhanceId, EnhanceDef> = {
     color: '#22d3ee',
     format: (l) => `+${l * 15}%`,
   },
+  omega_core: {
+    id: 'omega_core',
+    name: 'Núcleo Omega',
+    desc: '+18% daño global y +10% daño crítico por nivel',
+    maxLevel: 10,
+    baseCost: 8,
+    costStep: 6,
+    color: '#fbbf24',
+    format: (l) => `+${l * 18}%`,
+  },
+  chrono_matrix: {
+    id: 'chrono_matrix',
+    name: 'Matriz Crono',
+    desc: 'Reduce el enfriamiento de habilidades y Dash',
+    maxLevel: 8,
+    baseCost: 7,
+    costStep: 5,
+    color: '#34d399',
+    format: (l) => `-${l * 6}%`,
+  },
+  story_wisdom: {
+    id: 'story_wisdom',
+    name: 'Sabiduría Estelar',
+    desc: '+18% oro, cristales y Esencia en todos los modos',
+    maxLevel: 10,
+    baseCost: 6,
+    costStep: 5,
+    color: '#c084fc',
+    format: (l) => `+${l * 18}%`,
+  },
+  drone_command: {
+    id: 'drone_command',
+    name: 'Comando Dron',
+    desc: '+18% daño y velocidad de disparo para tus Drones',
+    maxLevel: 10,
+    baseCost: 5,
+    costStep: 4,
+    color: '#38bdf8',
+    format: (l) => `+${l * 18}%`,
+  },
+  card_master: {
+    id: 'card_master',
+    name: 'Maestría Táctica',
+    desc: 'Potencia los bonos de todas las Cartas Tácticas',
+    maxLevel: 8,
+    baseCost: 6,
+    costStep: 5,
+    color: '#fb923c',
+    format: (l) => `+${l * 15}%`,
+  },
+  omega_luck: {
+    id: 'omega_luck',
+    name: 'Suerte Omega',
+    desc: 'Más cristales, power-ups y aparición de Mímicos',
+    maxLevel: 8,
+    baseCost: 6,
+    costStep: 5,
+    color: '#facc15',
+    format: (l) => `+${l * 15}%`,
+  },
+  shield_regen: {
+    id: 'shield_regen',
+    name: 'Recarga Escudo',
+    desc: 'Regenera +1 escudo automático periódicamente en combate',
+    maxLevel: 6,
+    baseCost: 8,
+    costStep: 6,
+    color: '#34d399',
+    format: (l) => (l > 0 ? `${Math.max(10, 28 - l * 3)}s` : '0'),
+  },
 };
 
 export function getEnhanceCost(id: EnhanceId, level: number): number {
@@ -299,7 +585,7 @@ export interface WorldDefinition {
   rewardMult: number;
 }
 
-export const WORLD_ORDER: WorldId[] = ['cryo', 'magma', 'volt', 'eclipse', 'aether', 'abyss'];
+export const WORLD_ORDER: WorldId[] = ['cryo', 'magma', 'volt', 'eclipse', 'aether', 'abyss', 'chrono_city', 'omega_rift'];
 
 export const WORLD_DEFS: Record<WorldId, WorldDefinition> = {
   cryo: {
@@ -392,6 +678,36 @@ export const WORLD_DEFS: Record<WorldId, WorldDefinition> = {
     hpMult: 1.5,
     rewardMult: 1.65,
   },
+  chrono_city: {
+    id: 'chrono_city',
+    name: 'Metrópolis Cronos',
+    short: 'CRONOS',
+    desc: 'Enemigos +58% vida · +75% oro · Recarga rápida',
+    bgInner: '#0c3b4a',
+    bgMid: '#061d29',
+    bgOuter: '#020a10',
+    gridColor: 'rgba(34, 211, 238, 0.09)',
+    accent: '#22d3ee',
+    starColor: 'rgba(165, 243, 252,',
+    defaultHazard: 'tesla_coil',
+    hpMult: 1.58,
+    rewardMult: 1.75,
+  },
+  omega_rift: {
+    id: 'omega_rift',
+    name: 'Grieta Infinita',
+    short: 'OMEGA',
+    desc: 'Enemigos +70% vida · +100% botín · Máxima intensidad',
+    bgInner: '#3f2209',
+    bgMid: '#1f0e04',
+    bgOuter: '#0a0401',
+    gridColor: 'rgba(251, 191, 36, 0.1)',
+    accent: '#fbbf24',
+    starColor: 'rgba(254, 240, 138,',
+    defaultHazard: 'fire_rift',
+    hpMult: 1.7,
+    rewardMult: 2.0,
+  },
 };
 
 export interface DifficultyDef {
@@ -404,7 +720,7 @@ export interface DifficultyDef {
   color: string;
 }
 
-export const DIFFICULTY_ORDER: DifficultyId[] = ['relax', 'normal', 'shuttle', 'chaos'];
+export const DIFFICULTY_ORDER: DifficultyId[] = ['relax', 'normal', 'shuttle', 'chaos', 'omega'];
 
 export const DIFFICULTY_DEFS: Record<DifficultyId, DifficultyDef> = {
   relax: {
@@ -443,6 +759,15 @@ export const DIFFICULTY_DEFS: Record<DifficultyId, DifficultyDef> = {
     rewardMult: 2.2,
     color: '#e879f9',
   },
+  omega: {
+    id: 'omega',
+    name: 'Mega Ultra',
+    desc: 'Mín. 10k HP y horda extrema · Recomendado: 12 anillos al máx.',
+    hpMult: 380,
+    speedMult: 1.82,
+    rewardMult: 6.5,
+    color: '#f43f5e',
+  },
 };
 
 export interface BladeDefinition {
@@ -474,6 +799,14 @@ export const BLADE_ORDER: BladeType[] = [
   'void',
   'solar',
   'chaos',
+  'eclipse',
+  'gravity',
+  'chrono',
+  'omega',
+  'nova_star',
+  'blood_scythe',
+  'quantum_disc',
+  'infinity_blade',
 ];
 
 export const BLADE_DEFS: Record<BladeType, BladeDefinition> = {
@@ -657,6 +990,126 @@ export const BLADE_DEFS: Record<BladeType, BladeDefinition> = {
     baseUpgradeCost: 135,
     costMult: 1.42,
   },
+  eclipse: {
+    id: 'eclipse',
+    name: 'Eclipse',
+    short: 'ECL',
+    desc: 'Filo dual luz/sombra que debilita escudos y ralentiza',
+    color: '#c084fc',
+    glow: '#9333ea',
+    edge: '#f3e8ff',
+    baseDmg: 29,
+    reach: 29,
+    hitCd: 0.25,
+    unlockCost: 1450,
+    baseUpgradeCost: 145,
+    costMult: 1.42,
+  },
+  gravity: {
+    id: 'gravity',
+    name: 'Gravedad',
+    short: 'GRV',
+    desc: 'Atracción intensa + daño aplastante en área',
+    color: '#818cf8',
+    glow: '#4f46e5',
+    edge: '#e0e7ff',
+    baseDmg: 27,
+    reach: 32,
+    hitCd: 0.26,
+    unlockCost: 1650,
+    baseUpgradeCost: 150,
+    costMult: 1.42,
+  },
+  chrono: {
+    id: 'chrono',
+    name: 'Crono',
+    short: 'CRN',
+    desc: 'Congela enemigos y reduce 0.15s tus cooldowns al golpear',
+    color: '#2dd4bf',
+    glow: '#0d9488',
+    edge: '#ccfbf1',
+    baseDmg: 26,
+    reach: 28,
+    hitCd: 0.24,
+    unlockCost: 1900,
+    baseUpgradeCost: 160,
+    costMult: 1.43,
+  },
+  omega: {
+    id: 'omega',
+    name: 'Omega',
+    short: 'Ω',
+    desc: 'Cuchilla suprema: perfora armadura y encadena ondas solares',
+    color: '#fbbf24',
+    glow: '#22d3ee',
+    edge: '#ffffff',
+    baseDmg: 36,
+    reach: 34,
+    hitCd: 0.22,
+    unlockCost: 2600,
+    baseUpgradeCost: 185,
+    costMult: 1.44,
+  },
+  nova_star: {
+    id: 'nova_star',
+    name: 'Estrella Nova',
+    short: 'NOV',
+    desc: 'Pulsa ondas luminosas expansivas cada 3 golpes',
+    color: '#fde047',
+    glow: '#f59e0b',
+    edge: '#ffffff',
+    baseDmg: 32,
+    reach: 31,
+    hitCd: 0.23,
+    unlockCost: 2950,
+    baseUpgradeCost: 195,
+    costMult: 1.44,
+  },
+  blood_scythe: {
+    id: 'blood_scythe',
+    name: 'Guadaña Carmesí',
+    short: 'CAR',
+    desc: 'Corte amplio que regenera +1 ♥ cada 28 impactos',
+    color: '#fb7185',
+    glow: '#e11d48',
+    edge: '#ffe4e6',
+    baseDmg: 34,
+    reach: 33,
+    hitCd: 0.23,
+    unlockCost: 3400,
+    baseUpgradeCost: 205,
+    costMult: 1.44,
+  },
+  quantum_disc: {
+    id: 'quantum_disc',
+    name: 'Disco Cuántico',
+    short: 'CUA',
+    desc: 'Doble corte ultrarrápido con crítico elevado',
+    color: '#38bdf8',
+    glow: '#818cf8',
+    edge: '#f0f9ff',
+    baseDmg: 30,
+    reach: 30,
+    hitCd: 0.16,
+    unlockCost: 3900,
+    baseUpgradeCost: 220,
+    costMult: 1.45,
+  },
+  infinity_blade: {
+    id: 'infinity_blade',
+    name: 'Filo Infinito',
+    short: '∞',
+    desc: 'Cuchilla mítica arcoíris: fuego, hielo, rayo y perforación total',
+    color: '#e879f9',
+    glow: '#22d3ee',
+    edge: '#ffffff',
+    baseDmg: 45,
+    reach: 38,
+    hitCd: 0.18,
+    unlockCost: 5200,
+    baseUpgradeCost: 250,
+    costMult: 1.46,
+  },
 };
 
 export interface RingSynergyDef {
@@ -676,6 +1129,14 @@ export const RING_SYNERGY_ORDER: RingSynergyId[] = [
   'quantum_rift',
   'solar_eclipse',
   'chaos_convergence',
+  'event_horizon',
+  'time_eclipse',
+  'omega_nova',
+  'chrono_storm',
+  'crimson_eclipse',
+  'quantum_nova',
+  'infinity_paradox',
+  'temporal_void',
 ];
 
 export const RING_SYNERGY_PAIRS: Record<RingSynergyId, [BladeType, BladeType]> = {
@@ -687,6 +1148,14 @@ export const RING_SYNERGY_PAIRS: Record<RingSynergyId, [BladeType, BladeType]> =
   quantum_rift: ['crystal', 'plasma'],
   solar_eclipse: ['solar', 'void'],
   chaos_convergence: ['chaos', 'crystal'],
+  event_horizon: ['gravity', 'void'],
+  time_eclipse: ['chrono', 'eclipse'],
+  omega_nova: ['omega', 'solar'],
+  chrono_storm: ['chrono', 'electric'],
+  crimson_eclipse: ['blood_scythe', 'eclipse'],
+  quantum_nova: ['quantum_disc', 'nova_star'],
+  infinity_paradox: ['infinity_blade', 'omega'],
+  temporal_void: ['chrono', 'gravity'],
 };
 
 export const RING_SYNERGY_DEFS: Record<RingSynergyId, RingSynergyDef> = {
@@ -746,9 +1215,65 @@ export const RING_SYNERGY_DEFS: Record<RingSynergyId, RingSynergyDef> = {
     desc: 'Cada 5 golpes dispara un rayo prismático y +8% Caos',
     color: '#f472b6',
   },
+  event_horizon: {
+    id: 'event_horizon',
+    name: 'Horizonte Sucesos',
+    pairLabel: 'Gravedad + Vacío',
+    desc: 'Atrae y ejecuta enemigos con menos de 18% vida',
+    color: '#818cf8',
+  },
+  time_eclipse: {
+    id: 'time_eclipse',
+    name: 'Eclipse Temporal',
+    pairLabel: 'Crono + Eclipse',
+    desc: 'Enemigos ralentizados reciben +40% daño verdadero',
+    color: '#c084fc',
+  },
+  omega_nova: {
+    id: 'omega_nova',
+    name: 'Nova Omega',
+    pairLabel: 'Omega + Solar',
+    desc: 'Cada 4 golpes desata una onda explosiva dorada masiva',
+    color: '#fbbf24',
+  },
+  chrono_storm: {
+    id: 'chrono_storm',
+    name: 'Tormenta Crono',
+    pairLabel: 'Crono + Eléctrica',
+    desc: 'Los rayos congelan enemigos y recargan +5% Shuttle',
+    color: '#2dd4bf',
+  },
+  crimson_eclipse: {
+    id: 'crimson_eclipse',
+    name: 'Eclipse Carmesí',
+    pairLabel: 'Guadaña + Eclipse',
+    desc: 'Roba esencia vital y libera ondas sombrías explosivas',
+    color: '#fb7185',
+  },
+  quantum_nova: {
+    id: 'quantum_nova',
+    name: 'Nova Cuántica',
+    pairLabel: 'Cuántico + Nova',
+    desc: 'Cada golpe crítico desata una explosión de luz',
+    color: '#38bdf8',
+  },
+  infinity_paradox: {
+    id: 'infinity_paradox',
+    name: 'Paradoja Infinita',
+    pairLabel: 'Infinito + Omega',
+    desc: 'Desintegración total: +40% daño verdadero y rayos continuos',
+    color: '#e879f9',
+  },
+  temporal_void: {
+    id: 'temporal_void',
+    name: 'Vacío Temporal',
+    pairLabel: 'Crono + Gravedad',
+    desc: 'Detiene el avance enemigo alrededor y atrae botín',
+    color: '#818cf8',
+  },
 };
 
-export function detectRingSynergies(rings: [RingConfig, RingConfig, RingConfig]): RingSynergyId[] {
+export function detectRingSynergies(rings: RingConfig[]): RingSynergyId[] {
   const active = new Set<BladeType>();
   for (const r of rings) {
     if (r.enabled) active.add(r.bladeType);
@@ -884,6 +1409,94 @@ export const SKIN_DEFS: Record<CoreSkinId, SkinDefinition> = {
     accent: '#6366f1',
     trail: 'rgba(103, 232, 249, 0.52)',
   },
+  omega: {
+    id: 'omega',
+    name: 'Omega Imperial',
+    desc: 'Corona dorada-cian de Saga Omega V4',
+    cost: 65,
+    currency: 'crystals',
+    primary: '#fbbf24',
+    secondary: '#ffffff',
+    accent: '#22d3ee',
+    trail: 'rgba(251, 191, 36, 0.58)',
+  },
+  eclipse_v4: {
+    id: 'eclipse_v4',
+    name: 'Eclipse Carmesí',
+    desc: 'Núcleo oscuro con anillo solar rojo',
+    cost: 1500,
+    currency: 'coins',
+    primary: '#f43f5e',
+    secondary: '#fde68a',
+    accent: '#7c3aed',
+    trail: 'rgba(244, 63, 94, 0.55)',
+  },
+  chrono_v4: {
+    id: 'chrono_v4',
+    name: 'Reloj Estelar',
+    desc: 'Esfera de tiempo cian-esmeralda',
+    cost: 48,
+    currency: 'crystals',
+    primary: '#2dd4bf',
+    secondary: '#ecfeff',
+    accent: '#38bdf8',
+    trail: 'rgba(45, 212, 191, 0.55)',
+  },
+  nebula: {
+    id: 'nebula',
+    name: 'Nebulosa Infinita',
+    desc: 'Polvo estelar rosa-índigo',
+    cost: 1800,
+    currency: 'coins',
+    primary: '#e879f9',
+    secondary: '#fdf4ff',
+    accent: '#6366f1',
+    trail: 'rgba(232, 121, 249, 0.55)',
+  },
+  crimson_king: {
+    id: 'crimson_king',
+    name: 'Rey Carmesí',
+    desc: 'Armadura rubí de acero vivo',
+    cost: 2100,
+    currency: 'coins',
+    primary: '#e11d48',
+    secondary: '#ffe4e6',
+    accent: '#fbbf24',
+    trail: 'rgba(225, 29, 72, 0.55)',
+  },
+  cyber_neon: {
+    id: 'cyber_neon',
+    name: 'Nexo Neón',
+    desc: 'Matriz holográfica cian-lima',
+    cost: 55,
+    currency: 'crystals',
+    primary: '#22d3ee',
+    secondary: '#ecfeff',
+    accent: '#4ade80',
+    trail: 'rgba(34, 211, 238, 0.55)',
+  },
+  golden_god: {
+    id: 'golden_god',
+    name: 'Sol Dorado',
+    desc: 'Emperador áureo de luz pura',
+    cost: 2800,
+    currency: 'coins',
+    primary: '#fbbf24',
+    secondary: '#fefce8',
+    accent: '#f97316',
+    trail: 'rgba(251, 191, 36, 0.6)',
+  },
+  infinity_core: {
+    id: 'infinity_core',
+    name: 'Núcleo Infinito',
+    desc: 'Cristal prismático de 8 dimensiones',
+    cost: 80,
+    currency: 'crystals',
+    primary: '#e879f9',
+    secondary: '#ffffff',
+    accent: '#38bdf8',
+    trail: 'rgba(232, 121, 249, 0.65)',
+  },
 };
 
 export interface RelicDefinition {
@@ -910,6 +1523,16 @@ export const RELIC_ORDER: RelicId[] = [
   'aether_mirror',
   'harmony_core',
   'alchemist_orb',
+  'omega_sigil',
+  'chrono_heart',
+  'star_compass',
+  'gravity_anchor',
+  'vamp_fang_v4',
+  'omega_battery',
+  'lucky_dice',
+  'giant_ring',
+  'mirror_shield',
+  'nova_prism',
 ];
 
 export const RELIC_DEFS: Record<RelicId, RelicDefinition> = {
@@ -1025,6 +1648,86 @@ export const RELIC_DEFS: Record<RelicId, RelicDefinition> = {
     currency: 'coins',
     color: '#c084fc',
   },
+  omega_sigil: {
+    id: 'omega_sigil',
+    name: 'Sello Omega',
+    desc: '+45% daño contra jefes y enemigos Élites',
+    cost: 36,
+    currency: 'crystals',
+    color: '#fbbf24',
+  },
+  chrono_heart: {
+    id: 'chrono_heart',
+    name: 'Corazón Crono',
+    desc: 'Al recibir daño congela enemigos cercanos (8s recarga)',
+    cost: 920,
+    currency: 'coins',
+    color: '#2dd4bf',
+  },
+  star_compass: {
+    id: 'star_compass',
+    name: 'Brújula Estelar',
+    desc: '+1 cristal y +1 Esencia extra en jefes y capítulos de Historia',
+    cost: 30,
+    currency: 'crystals',
+    color: '#38bdf8',
+  },
+  gravity_anchor: {
+    id: 'gravity_anchor',
+    name: 'Ancla Gravitatoria',
+    desc: '+30% daño a ralentizados/congelados y +20% monedas',
+    cost: 880,
+    currency: 'coins',
+    color: '#818cf8',
+  },
+  vamp_fang_v4: {
+    id: 'vamp_fang_v4',
+    name: 'Colmillo Carmesí',
+    desc: '+15% daño global y curación +1♥ cada 35 bajas',
+    cost: 960,
+    currency: 'coins',
+    color: '#fb7185',
+  },
+  omega_battery: {
+    id: 'omega_battery',
+    name: 'Batería Omega',
+    desc: 'Comienza con 100% Shuttle listo y recarga +25%',
+    cost: 34,
+    currency: 'crystals',
+    color: '#facc15',
+  },
+  lucky_dice: {
+    id: 'lucky_dice',
+    name: 'Dado Cósmico',
+    desc: 'Doble prob. de cristales y power-ups en enemigos',
+    cost: 32,
+    currency: 'crystals',
+    color: '#34d399',
+  },
+  giant_ring: {
+    id: 'giant_ring',
+    name: 'Expansor Orbital',
+    desc: '+15% alcance y radio de todos los anillos',
+    cost: 1100,
+    currency: 'coins',
+    color: '#38bdf8',
+  },
+  mirror_shield: {
+    id: 'mirror_shield',
+    name: 'Escudo Espejo',
+    desc: '+2 escudos iniciales y +30% reflejo de proyectiles',
+    cost: 38,
+    currency: 'crystals',
+    color: '#67e8f9',
+  },
+  nova_prism: {
+    id: 'nova_prism',
+    name: 'Prisma Nova',
+    desc: 'Tus habilidades liberan explosiones luminosas extra',
+    cost: 42,
+    currency: 'crystals',
+    color: '#e879f9',
+  },
 };
 
 export interface AchievementDef {
@@ -1036,26 +1739,38 @@ export interface AchievementDef {
 }
 
 export const ACHIEVEMENT_DEFS: AchievementDef[] = [
-  { id: 'first_blood', name: 'Primer Corte', desc: 'Elimina tu primer enemigo', rewardCoins: 50, rewardCrystals: 1 },
-  { id: 'slayer_100', name: 'Cosechador', desc: 'Acumula 100 enemigos derrotados', rewardCoins: 180, rewardCrystals: 2 },
-  { id: 'slayer_500', name: 'Leyenda Shuttle', desc: 'Acumula 500 enemigos derrotados', rewardCoins: 450, rewardCrystals: 5 },
-  { id: 'boss_hunter', name: 'Cazajefes', desc: 'Derrota a tu primer jefe', rewardCoins: 160, rewardCrystals: 2 },
-  { id: 'boss_master', name: 'Azote de Titanes', desc: 'Derrota 10 jefes en total', rewardCoins: 520, rewardCrystals: 6 },
-  { id: 'synergy_spark', name: 'Alquimista', desc: 'Activa 3 sinergias de habilidad', rewardCoins: 180, rewardCrystals: 2 },
-  { id: 'shuttle_burst', name: 'Sobrecarga Total', desc: 'Usa Sobrecarga Shuttle 3 veces', rewardCoins: 220, rewardCrystals: 3 },
-  { id: 'ring_architect', name: 'Arquitecto Orbital', desc: 'Desbloquea los 3 anillos', rewardCoins: 300, rewardCrystals: 4 },
-  { id: 'streak_25', name: 'Imparable', desc: 'Consigue una racha de 25 bajas', rewardCoins: 240, rewardCrystals: 3 },
-  { id: 'collector_skins', name: 'Coleccionista', desc: 'Desbloquea 3 skins de núcleo', rewardCoins: 250, rewardCrystals: 3 },
-  { id: 'relic_seeker', name: 'Buscador de Reliquias', desc: 'Desbloquea 2 reliquias Shuttle', rewardCoins: 260, rewardCrystals: 4 },
-  { id: 'shuttle_clear', name: 'Maestro Pesadilla', desc: 'Supera una fase en Pesadilla', rewardCoins: 400, rewardCrystals: 5 },
-  { id: 'chaos_tamer', name: 'Domador del Caos', desc: 'Activa 5 Eventos del Caos', rewardCoins: 450, rewardCrystals: 5 },
-  { id: 'elite_hunter', name: 'Cazador de Élites', desc: 'Elimina 15 enemigos Élites', rewardCoins: 500, rewardCrystals: 6 },
-  { id: 'ascended', name: 'Ascendido', desc: 'Realiza tu primera Ascensión', rewardCoins: 600, rewardCrystals: 8 },
-  { id: 'mimic_caught', name: 'Cazatesoros', desc: 'Derrota un Mímico Dorado', rewardCoins: 380, rewardCrystals: 4 },
-  { id: 'spin_collector', name: 'Armero Novato', desc: 'Desbloquea 6 spins de anillos', rewardCoins: 320, rewardCrystals: 4 },
-  { id: 'spin_master', name: 'Maestro de Spins', desc: 'Desbloquea las 12 cuchillas de anillos', rewardCoins: 900, rewardCrystals: 10 },
-  { id: 'synergy_architect', name: 'Doble Armonía', desc: 'Activa 2 sinergias de anillos a la vez', rewardCoins: 420, rewardCrystals: 5 },
-  { id: 'alchemy_user', name: 'Transmutador', desc: 'Usa Alquimia Oro→Esencia 3 veces', rewardCoins: 350, rewardCrystals: 4 },
+  { id: 'first_blood', name: 'Primer Corte', desc: 'Elimina tu primer enemigo', rewardCoins: 25, rewardCrystals: 1 },
+  { id: 'slayer_100', name: 'Cosechador', desc: 'Acumula 100 enemigos derrotados', rewardCoins: 80, rewardCrystals: 2 },
+  { id: 'slayer_500', name: 'Leyenda Shuttle', desc: 'Acumula 500 enemigos derrotados', rewardCoins: 200, rewardCrystals: 5 },
+  { id: 'boss_hunter', name: 'Cazajefes', desc: 'Derrota a tu primer jefe', rewardCoins: 70, rewardCrystals: 2 },
+  { id: 'boss_master', name: 'Azote de Titanes', desc: 'Derrota 10 jefes en total', rewardCoins: 230, rewardCrystals: 6 },
+  { id: 'synergy_spark', name: 'Alquimista', desc: 'Activa 3 sinergias de habilidad', rewardCoins: 80, rewardCrystals: 2 },
+  { id: 'shuttle_burst', name: 'Sobrecarga Total', desc: 'Usa Sobrecarga Shuttle 3 veces', rewardCoins: 100, rewardCrystals: 3 },
+  { id: 'ring_architect', name: 'Arquitecto Orbital', desc: 'Desbloquea 3 o más anillos', rewardCoins: 135, rewardCrystals: 4 },
+  { id: 'streak_25', name: 'Imparable', desc: 'Consigue una racha de 25 bajas', rewardCoins: 105, rewardCrystals: 3 },
+  { id: 'collector_skins', name: 'Coleccionista', desc: 'Desbloquea 3 skins de núcleo', rewardCoins: 110, rewardCrystals: 3 },
+  { id: 'relic_seeker', name: 'Buscador de Reliquias', desc: 'Desbloquea 2 reliquias Shuttle', rewardCoins: 115, rewardCrystals: 4 },
+  { id: 'shuttle_clear', name: 'Maestro Pesadilla', desc: 'Supera una fase en Pesadilla', rewardCoins: 175, rewardCrystals: 5 },
+  { id: 'chaos_tamer', name: 'Domador del Caos', desc: 'Activa 5 Eventos del Caos', rewardCoins: 200, rewardCrystals: 5 },
+  { id: 'elite_hunter', name: 'Cazador de Élites', desc: 'Elimina 15 enemigos Élites', rewardCoins: 220, rewardCrystals: 6 },
+  { id: 'ascended', name: 'Ascendido', desc: 'Realiza tu primera Ascensión', rewardCoins: 265, rewardCrystals: 8 },
+  { id: 'mimic_caught', name: 'Cazatesoros', desc: 'Derrota un Mímico Dorado', rewardCoins: 170, rewardCrystals: 4 },
+  { id: 'spin_collector', name: 'Armero Novato', desc: 'Desbloquea 6 spins de anillos', rewardCoins: 140, rewardCrystals: 4 },
+  { id: 'spin_master', name: 'Maestro de Spins', desc: 'Desbloquea 12 cuchillas de anillos', rewardCoins: 395, rewardCrystals: 10 },
+  { id: 'synergy_architect', name: 'Doble Armonía', desc: 'Activa 2 sinergias de anillos a la vez', rewardCoins: 185, rewardCrystals: 5 },
+  { id: 'alchemy_user', name: 'Transmutador', desc: 'Usa Alquimia Oro→Esencia 3 veces', rewardCoins: 155, rewardCrystals: 4 },
+  { id: 'story_act1', name: 'Vanguardia', desc: 'Completa el Acto I del Modo Historia', rewardCoins: 220, rewardCrystals: 5 },
+  { id: 'story_hero', name: 'Salvador Omega', desc: 'Completa el Capítulo 30 del Modo Historia', rewardCoins: 790, rewardCrystals: 18 },
+  { id: 'omega_arsenal', name: 'Arsenal Omega', desc: 'Desbloquea Eclipse, Gravedad, Crono y Omega', rewardCoins: 660, rewardCrystals: 15 },
+  { id: 'drone_commander', name: 'Comandante Dron', desc: 'Desbloquea 2 Drones Compañeros', rewardCoins: 265, rewardCrystals: 6 },
+  { id: 'wheel_spinner', name: 'Suerte Cósmica', desc: 'Gira la Ruleta Cósmica 3 veces', rewardCoins: 175, rewardCrystals: 4 },
+  { id: 'card_collector', name: 'Estratega', desc: 'Elige 5 Cartas Tácticas en combate', rewardCoins: 200, rewardCrystals: 5 },
+  { id: 'mode_horde_10', name: 'Maestro de Oleadas', desc: 'Supera la Oleada 5 en Modo Oleadas', rewardCoins: 285, rewardCrystals: 7 },
+  { id: 'mode_rush_master', name: 'Rayo Reloj', desc: 'Alcanza 1500 puntos en Contrarreloj', rewardCoins: 310, rewardCrystals: 8 },
+  { id: 'all_drones_6', name: 'Flota Completa', desc: 'Desbloquea los 6 Drones Compañeros', rewardCoins: 700, rewardCrystals: 16 },
+  { id: 'story_act8', name: 'Leyenda Infinita', desc: 'Completa los 40 capítulos de Historia', rewardCoins: 1320, rewardCrystals: 30 },
+  { id: 'pilot_legend', name: 'Piloto Centinela', desc: 'Alcanza Nivel de Piloto 10', rewardCoins: 350, rewardCrystals: 8 },
+  { id: 'infinity_wielder', name: 'Portador Infinito', desc: 'Desbloquea el Filo Infinito', rewardCoins: 880, rewardCrystals: 22 },
 ];
 
 export interface BestiaryEntry {
@@ -1081,7 +1796,10 @@ export const BESTIARY_ENTRIES: BestiaryEntry[] = [
   { type: 'necro', name: 'Nigromante', role: 'Invocador', tip: 'Invoca esbirros oscuros; elimínalo pronto.', color: '#c084fc' },
   { type: 'magnetar', name: 'Magnetar', role: 'Gravedad', tip: 'Resiste empujes; usa Plasma, Vacío o Sierra.', color: '#2dd4bf' },
   { type: 'mimic', name: 'Mímico Dorado', role: 'Tesoro', tip: 'Huye rápido: suelta oro, cristal y Power-Up.', color: '#facc15' },
-  { type: 'boss', name: 'Jefes Shuttle', role: 'Amenaza', tip: '9 patrones únicos incluyendo Heraldo y Soberano del Caos.', color: '#f43f5e' },
+  { type: 'twin', name: 'Gemelo Cuántico', role: 'Veloz', tip: 'Cambia de carril rápido; usa Tormenta o Eléctrica.', color: '#22d3ee' },
+  { type: 'colossus', name: 'Coloso Blindado', role: 'Élite pesado', tip: 'Gran resistencia y escudo; suelta cristales extra.', color: '#f97316' },
+  { type: 'bomber', name: 'Bombardero', role: 'Artillería', tip: 'Lanza disparos explosivos desde el borde.', color: '#f43f5e' },
+  { type: 'boss', name: 'Jefes Omega', role: 'Amenaza', tip: '14 jefes únicos hasta Dios del Vacío.', color: '#f43f5e' },
 ];
 
 export interface SkillDefinition {
@@ -1097,7 +1815,16 @@ export interface SkillDefinition {
   desc: string;
 }
 
-export const SKILL_ORDER: SkillId[] = ['pulse', 'overdrive', 'storm', 'vault'];
+export const SKILL_ORDER: SkillId[] = [
+  'pulse',
+  'overdrive',
+  'storm',
+  'vault',
+  'blackhole',
+  'laser',
+  'chrono',
+  'meteor',
+];
 
 export const SKILL_DEFS: Record<SkillId, SkillDefinition> = {
   pulse: {
@@ -1148,6 +1875,54 @@ export const SKILL_DEFS: Record<SkillId, SkillDefinition> = {
     border: '#34d399',
     desc: 'Escudo cristalino que absorbe golpes y empuja',
   },
+  blackhole: {
+    id: 'blackhole',
+    name: 'Vórtice',
+    short: 'GRAV',
+    keyHint: '5',
+    cooldown: 12,
+    duration: 3.8,
+    accent: '#a855f7',
+    bgActive: 'rgba(168, 85, 247, 0.26)',
+    border: '#c084fc',
+    desc: 'Pozo gravitacional que atrae y aplasta enemigos',
+  },
+  laser: {
+    id: 'laser',
+    name: 'Láser Ω',
+    short: 'RAYO',
+    keyHint: '6',
+    cooldown: 8,
+    duration: 0.9,
+    accent: '#22d3ee',
+    bgActive: 'rgba(34, 211, 238, 0.26)',
+    border: '#67e8f9',
+    desc: '6 hiper-rayos perforantes que queman toda la arena',
+  },
+  chrono: {
+    id: 'chrono',
+    name: 'Estasis',
+    short: 'CRONO',
+    keyHint: '7',
+    cooldown: 14,
+    duration: 3.2,
+    accent: '#818cf8',
+    bgActive: 'rgba(129, 140, 248, 0.26)',
+    border: '#a5b4fc',
+    desc: 'Congela enemigos y borra proyectiles +55% giro',
+  },
+  meteor: {
+    id: 'meteor',
+    name: 'Meteoro',
+    short: 'IMPACTO',
+    keyHint: '8',
+    cooldown: 11,
+    duration: 1.4,
+    accent: '#fb923c',
+    bgActive: 'rgba(251, 146, 60, 0.26)',
+    border: '#fdba74',
+    desc: '6 meteoros orbitales sobre los enemigos más fuertes',
+  },
 };
 
 export interface SynergyDefinition {
@@ -1176,14 +1951,38 @@ export const SYNERGY_DEFS: Record<SynergyId, SynergyDefinition> = {
     desc: 'Congela y fractura armaduras con daño porcentual',
     color: '#67e8f9',
   },
+  singularity: {
+    id: 'singularity',
+    name: 'Singularidad Vacía',
+    desc: 'Implosión gravitacional + descarga láser masiva',
+    color: '#c084fc',
+  },
+  cataclysm: {
+    id: 'cataclysm',
+    name: 'Cataclismo Solar',
+    desc: 'Lluvia de 10 meteoros + tormenta de cuchillas',
+    color: '#fb923c',
+  },
+  timelock: {
+    id: 'timelock',
+    name: 'Bloqueo Temporal',
+    desc: 'Estasis total +3 Escudo y -35% enfriamiento global',
+    color: '#818cf8',
+  },
 };
 
 export function resolveSynergy(a: SkillId, b: SkillId): SynergyId | null {
   if (a === b) return null;
   const pair = [a, b].sort().join('+');
   if (pair === 'overdrive+storm' || pair === 'pulse+storm') return 'tornado';
-  if (pair === 'overdrive+pulse' || pair === 'overdrive+vault') return 'nova';
-  if (pair === 'pulse+vault' || pair === 'storm+vault') return 'fracture';
+  if (pair === 'overdrive+pulse' || pair === 'overdrive+vault' || pair === 'laser+overdrive') return 'nova';
+  if (pair === 'pulse+vault' || pair === 'storm+vault' || pair === 'chrono+pulse') return 'fracture';
+  if (pair === 'blackhole+laser' || pair === 'blackhole+pulse' || pair === 'blackhole+overdrive' || pair === 'laser+pulse')
+    return 'singularity';
+  if (pair === 'meteor+storm' || pair === 'meteor+overdrive' || pair === 'laser+meteor' || pair === 'blackhole+meteor')
+    return 'cataclysm';
+  if (pair === 'chrono+vault' || pair === 'blackhole+chrono' || pair === 'chrono+laser' || pair === 'chrono+storm' || pair === 'chrono+meteor')
+    return 'timelock';
   return null;
 }
 
@@ -1250,7 +2049,7 @@ export const PERM_NODES: PermNodeDef[] = [
   {
     id: 'blade_speed',
     name: 'Alcance Orbital',
-    desc: 'Expande el radio de corte de los 3 anillos',
+    desc: 'Expande el radio de corte de todos tus anillos',
     maxLevel: 10,
     baseCost: 70,
     costStep: 52,
@@ -1329,8 +2128,50 @@ export const PERM_NODES: PermNodeDef[] = [
   },
 ];
 
-export const RING_BASE_RADIUS = [68, 102, 136];
-export const RING_UNLOCK_COST = [0, Math.round(120 * LEVEL_COST_MULT), Math.round(420 * LEVEL_COST_MULT)];
+export const RING_BASE_RADIUS = [46, 53, 60, 67, 74, 80, 87, 94, 100, 107, 113, 120];
+export const RING_UNLOCK_COST = [
+  0,
+  140,
+  420,
+  1260,
+  3780,
+  11340,
+  34020,
+  102060,
+  306180,
+  918540,
+  2755620,
+  8266860,
+];
+
+export function formatCompactCoins(amount: number): string {
+  if (amount >= 1_000_000) return `${(amount / 1_000_000).toFixed(2).replace(/\.?0+$/, '')}Mg`;
+  if (amount >= 1_000) return `${(amount / 1_000).toFixed(amount >= 10_000 ? 0 : 1).replace(/\.0$/, '')}Kg`;
+  return `${amount}g`;
+}
+
+export function getRingArenaRadius(ringIdx: number, rings: RingConfig[]): number {
+  const enabledIndices: number[] = [];
+  for (let i = 0; i < rings.length; i++) {
+    if (rings[i].enabled) enabledIndices.push(i);
+  }
+  const activeCount = Math.max(1, enabledIndices.length);
+  const outerR = activeCount === 1 ? 64 : activeCount === 2 ? 92 : 120;
+  const innerR = activeCount === 1 ? 64 : activeCount === 2 ? 62 : activeCount === 3 ? 60 : Math.max(46, 60 - (activeCount - 3) * 1.55);
+
+  const pos = enabledIndices.indexOf(ringIdx);
+  if (pos >= 0) {
+    if (activeCount === 1) return 64;
+    return innerR + ((outerR - innerR) * pos) / (activeCount - 1);
+  }
+  return Math.min(126, outerR + 7);
+}
+
+export function getRingBladeScale(rings: RingConfig[]): number {
+  const activeCount = rings.filter((r) => r.enabled).length;
+  return activeCount <= 3 ? 1 : Math.max(0.54, 1 - (activeCount - 3) * 0.05);
+}
+
 export const RING_EXTRA_BLADE_COST = [
   Math.round(55 * LEVEL_COST_MULT),
   Math.round(110 * LEVEL_COST_MULT),
@@ -1365,11 +2206,14 @@ export function getRunUpgradeCost(kind: string, level: number): number {
 }
 
 export const MODE_LABELS: Record<GameMode, { name: string; desc: string }> = {
-  campaign: { name: 'Campaña', desc: '25 fases con 9 jefes y 6 mundos Shuttle' },
+  campaign: { name: 'Campaña', desc: '70 fases · +9% dificultad por stage · 14 jefes' },
   infinite: { name: 'Infinito', desc: 'Supervivencia continua sin fases ni límite' },
-  bossrush: { name: 'Boss Rush', desc: '9 jefes continuos · -55% oro, +cristales y Esencia' },
+  bossrush: { name: 'Boss Rush', desc: '14 jefes continuos · +cristales y Esencia' },
   daily: { name: 'Diario', desc: 'Reto offline del día con gran recompensa' },
-  chaos: { name: 'Caos', desc: 'Eventos Caos en vivo, élites y +80% recompensas' },
+  chaos: { name: 'Caos', desc: 'Eventos Caos en vivo, élites y +45% recompensas' },
+  story: { name: 'Historia', desc: '8 Actos · 40 capítulos con diálogos, estrellas y Jefes Omega' },
+  horde: { name: 'Oleadas', desc: 'Elige 1 Carta Táctica nueva tras cada oleada' },
+  rush: { name: 'Contrarreloj', desc: '90s de acción turbo con jefes rápidos y cristales' },
 };
 
 export const BOSS_NAMES = [
@@ -1382,12 +2226,26 @@ export const BOSS_NAMES = [
   'Oráculo del Eclipse',
   'Heraldo del Abismo',
   'Soberano del Caos',
+  'Arquitecto Crono',
+  'Titán Omega',
+  'Coloso de Obsidiana',
+  'Espectro Infinito',
+  'Dios del Vacío Ω',
 ];
 
-export const DEFAULT_RINGS: [RingConfig, RingConfig, RingConfig] = [
+export const DEFAULT_RINGS: RingConfig[] = [
   { enabled: true, direction: 'cw', bladeType: 'steel', count: 3, radiusScale: 1 },
   { enabled: false, direction: 'ccw', bladeType: 'ice', count: 2, radiusScale: 1 },
   { enabled: false, direction: 'cw', bladeType: 'saw', count: 2, radiusScale: 1 },
+  { enabled: false, direction: 'ccw', bladeType: 'fire', count: 2, radiusScale: 1 },
+  { enabled: false, direction: 'cw', bladeType: 'electric', count: 2, radiusScale: 1 },
+  { enabled: false, direction: 'ccw', bladeType: 'omega', count: 2, radiusScale: 1 },
+  { enabled: false, direction: 'cw', bladeType: 'crystal', count: 2, radiusScale: 1 },
+  { enabled: false, direction: 'ccw', bladeType: 'plasma', count: 2, radiusScale: 1 },
+  { enabled: false, direction: 'cw', bladeType: 'void', count: 2, radiusScale: 1 },
+  { enabled: false, direction: 'ccw', bladeType: 'solar', count: 2, radiusScale: 1 },
+  { enabled: false, direction: 'cw', bladeType: 'chrono', count: 2, radiusScale: 1 },
+  { enabled: false, direction: 'ccw', bladeType: 'infinity_blade', count: 2, radiusScale: 1 },
 ];
 
 export function getTodayKey(): string {
@@ -1412,7 +2270,7 @@ export function createDailyMissions(dateKey: string): DailyMissionState[] {
       metric: 'kills',
       target: killTarget,
       progress: 0,
-      rewardCoins: 110,
+      rewardCoins: 50,
       rewardCrystals: 1,
       claimed: false,
     },
@@ -1422,7 +2280,7 @@ export function createDailyMissions(dateKey: string): DailyMissionState[] {
       metric: seed % 2 === 0 ? 'synergies' : 'shuttle',
       target: 2,
       progress: 0,
-      rewardCoins: 130,
+      rewardCoins: 60,
       rewardCrystals: 2,
       claimed: false,
     },
@@ -1432,7 +2290,7 @@ export function createDailyMissions(dateKey: string): DailyMissionState[] {
       metric: 'crits',
       target: critTarget,
       progress: 0,
-      rewardCoins: 95,
+      rewardCoins: 45,
       rewardCrystals: 1,
       claimed: false,
     },
@@ -1442,7 +2300,7 @@ export function createDailyMissions(dateKey: string): DailyMissionState[] {
 export function getDailyStreakReward(day: number): { coins: number; crystals: number } {
   const idx = ((Math.max(1, day) - 1) % 7) + 1;
   return {
-    coins: 50 + idx * 35,
+    coins: Math.round((50 + idx * 35) * 0.44),
     crystals: idx >= 7 ? 5 : idx >= 4 ? 2 : 1,
   };
 }
@@ -1463,6 +2321,9 @@ export function createEmptyEnemyKills(): Record<EnemyType, number> {
     necro: 0,
     magnetar: 0,
     mimic: 0,
+    twin: 0,
+    colossus: 0,
+    bomber: 0,
     boss: 0,
   };
 }
@@ -1478,19 +2339,22 @@ export function createDefaultEnhances(): Record<EnhanceId, number> {
     blade_resonance: 0,
     essence_siphon: 0,
     synergy_forge: 0,
+    omega_core: 0,
+    chrono_matrix: 0,
+    story_wisdom: 0,
+    drone_command: 0,
+    card_master: 0,
+    omega_luck: 0,
+    shield_regen: 0,
   };
 }
 
 export function createDefaultSave(): SaveData {
   const today = getTodayKey();
-  const cloneRings = (rings: [RingConfig, RingConfig, RingConfig]): [RingConfig, RingConfig, RingConfig] => [
-    { ...rings[0] },
-    { ...rings[1] },
-    { ...rings[2] },
-  ];
+  const cloneRings = (rings: RingConfig[]): RingConfig[] => rings.map((r) => ({ ...r }));
   return {
     version: SAVE_VERSION,
-    coins: 90,
+    coins: 45,
     crystals: 4,
     chaosEssence: 0,
     ascensions: 0,
@@ -1509,6 +2373,14 @@ export function createDefaultSave(): SaveData {
       void: 1,
       solar: 1,
       chaos: 1,
+      eclipse: 1,
+      gravity: 1,
+      chrono: 1,
+      omega: 1,
+      nova_star: 1,
+      blood_scythe: 1,
+      quantum_disc: 1,
+      infinity_blade: 1,
     },
     enhances: createDefaultEnhances(),
     rings: cloneRings(DEFAULT_RINGS),
@@ -1519,6 +2391,16 @@ export function createDefaultSave(): SaveData {
     unlockedSkins: ['glacier'],
     unlockedRelics: [],
     equippedRelics: [],
+    unlockedDrones: [],
+    equippedDrones: [],
+    droneLevels: {
+      drone_laser: 1,
+      drone_frost: 1,
+      drone_repair: 1,
+      drone_nova: 1,
+      drone_vamp: 1,
+      drone_gold: 1,
+    },
     unlockedAchievements: [],
     claimedAchievements: [],
     enemyKillsByType: createEmptyEnemyKills(),
@@ -1539,38 +2421,72 @@ export function createDefaultSave(): SaveData {
         name: 'Térmico',
         coreSkin: 'glacier',
         rotationMode: 'counter',
-        rings: [
-          { enabled: true, direction: 'cw', bladeType: 'ice', count: 3, radiusScale: 1 },
-          { enabled: true, direction: 'ccw', bladeType: 'fire', count: 2, radiusScale: 1 },
-          { enabled: false, direction: 'cw', bladeType: 'orbit', count: 2, radiusScale: 1 },
-        ],
+        rings: cloneRings(DEFAULT_RINGS).map((r, i) =>
+          i === 0 ? { ...r, enabled: true, bladeType: 'ice', count: 3 } : i === 1 ? { ...r, enabled: true, bladeType: 'fire', count: 2 } : r
+        ),
       },
       {
         id: 1,
         name: 'Cazajefes',
         coreSkin: 'solar',
         rotationMode: 'cw',
-        rings: [
-          { enabled: true, direction: 'cw', bladeType: 'saw', count: 3, radiusScale: 1 },
-          { enabled: true, direction: 'cw', bladeType: 'plasma', count: 3, radiusScale: 1 },
-          { enabled: false, direction: 'ccw', bladeType: 'crystal', count: 2, radiusScale: 1 },
-        ],
+        rings: cloneRings(DEFAULT_RINGS).map((r, i) =>
+          i === 0
+            ? { ...r, enabled: true, direction: 'cw', bladeType: 'saw', count: 3 }
+            : i === 1
+            ? { ...r, enabled: true, direction: 'cw', bladeType: 'plasma', count: 3 }
+            : r
+        ),
       },
       {
         id: 2,
         name: 'Shuttle',
         coreSkin: 'volt',
         rotationMode: 'counter',
-        rings: [
-          { enabled: true, direction: 'cw', bladeType: 'electric', count: 3, radiusScale: 1 },
-          { enabled: true, direction: 'ccw', bladeType: 'vortex', count: 2, radiusScale: 1 },
-          { enabled: true, direction: 'cw', bladeType: 'ice', count: 2, radiusScale: 1 },
-        ],
+        rings: cloneRings(DEFAULT_RINGS).map((r, i) =>
+          i === 0
+            ? { ...r, enabled: true, bladeType: 'electric', count: 3 }
+            : i === 1
+            ? { ...r, enabled: true, bladeType: 'vortex', count: 2 }
+            : i === 2
+            ? { ...r, enabled: true, bladeType: 'ice', count: 2 }
+            : r
+        ),
+      },
+      {
+        id: 3,
+        name: 'Eclipse',
+        coreSkin: 'eclipse_v4',
+        rotationMode: 'counter',
+        rings: cloneRings(DEFAULT_RINGS).map((r, i) =>
+          i === 0
+            ? { ...r, enabled: true, bladeType: 'chrono', count: 3 }
+            : i === 1
+            ? { ...r, enabled: true, bladeType: 'eclipse', count: 3 }
+            : i === 2
+            ? { ...r, enabled: true, bladeType: 'gravity', count: 2 }
+            : r
+        ),
+      },
+      {
+        id: 4,
+        name: 'Omega',
+        coreSkin: 'omega',
+        rotationMode: 'counter',
+        rings: cloneRings(DEFAULT_RINGS).map((r, i) =>
+          i === 0
+            ? { ...r, enabled: true, bladeType: 'omega', count: 4 }
+            : i === 1
+            ? { ...r, enabled: true, bladeType: 'solar', count: 3 }
+            : i === 2
+            ? { ...r, enabled: true, bladeType: 'void', count: 3 }
+            : r
+        ),
       },
     ],
-    bestStage: { campaign: 1, infinite: 1, bossrush: 1, daily: 1, chaos: 1 },
-    lastStage: { campaign: 1, infinite: 1, bossrush: 1, daily: 1, chaos: 1 },
-    bestScore: { campaign: 0, infinite: 0, bossrush: 0, daily: 0, chaos: 0 },
+    bestStage: { campaign: 1, infinite: 1, bossrush: 1, daily: 1, chaos: 1, story: 1, horde: 1, rush: 1 },
+    lastStage: { campaign: 1, infinite: 1, bossrush: 1, daily: 1, chaos: 1, story: 1, horde: 1, rush: 1 },
+    bestScore: { campaign: 0, infinite: 0, bossrush: 0, daily: 0, chaos: 0, story: 0, horde: 0, rush: 0 },
     bestStreak: 0,
     totalRuns: 0,
     totalKills: 0,
@@ -1584,11 +2500,20 @@ export function createDefaultSave(): SaveData {
     totalShuttleBursts: 0,
     totalUpgradesPurchased: 0,
     totalAlchemyUses: 0,
+    totalWheelSpins: 0,
+    totalCardsPicked: 0,
+    story: {
+      unlockedChapter: 1,
+      stars: {},
+      claimedMilestones: [],
+      lastChapter: 1,
+    },
     daily: {
       dateKey: today,
       completedChallenge: false,
       streakDays: 0,
       lastClaimDate: '',
+      freeWheelDate: '',
       missions: createDailyMissions(today),
     },
     settings: {
@@ -1597,6 +2522,9 @@ export function createDefaultSave(): SaveData {
       trails: true,
       speed: 1,
       graphics: 'standard',
+      lang: detectInitialLang(),
+      autoSkills: false,
+      tutorialSeen: false,
     },
   };
 }

@@ -4,10 +4,13 @@ import {
   createDefaultEnhances,
   createDefaultSave,
   createEmptyEnemyKills,
+  DRONE_ORDER,
   ENHANCE_ORDER,
   getTodayKey,
   LEGACY_SAVE_KEY,
+  MAX_EQUIPPED_DRONES,
   MAX_EQUIPPED_RELICS,
+  MAX_RINGS,
   RELIC_ORDER,
   SAVE_KEY,
   SAVE_VERSION,
@@ -15,7 +18,8 @@ import {
   STARTER_BLADES,
   WORLD_ORDER,
 } from './config';
-import { BladeType, CoreSkinId, RelicId, RingConfig, SaveData } from './types';
+import { LANG_ORDER } from './i18n';
+import { BladeType, CoreSkinId, DroneId, LangCode, RelicId, RingConfig, SaveData } from './types';
 
 function clampRing(raw: Partial<RingConfig> | undefined, fallback: RingConfig): RingConfig {
   if (!raw || typeof raw !== 'object') return { ...fallback };
@@ -65,21 +69,17 @@ export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined)
   const defaults = createDefaultSave();
   if (!parsed || typeof parsed !== 'object') return defaults;
 
-  const rings: [RingConfig, RingConfig, RingConfig] = [
-    clampRing(parsed.rings?.[0], defaults.rings[0]),
-    clampRing(parsed.rings?.[1], defaults.rings[1]),
-    clampRing(parsed.rings?.[2], defaults.rings[2]),
-  ];
+  const rings: RingConfig[] = Array.from({ length: MAX_RINGS }, (_, i) =>
+    clampRing(parsed.rings?.[i], defaults.rings[i])
+  );
   rings[0].enabled = true;
 
   const mergedPresets = defaults.presets.map((defPreset, idx) => {
     const p = parsed.presets?.[idx];
     if (!p || typeof p !== 'object') return defPreset;
-    const pRings: [RingConfig, RingConfig, RingConfig] = [
-      clampRing(p.rings?.[0], defPreset.rings[0]),
-      clampRing(p.rings?.[1], defPreset.rings[1]),
-      clampRing(p.rings?.[2], defPreset.rings[2]),
-    ];
+    const pRings: RingConfig[] = Array.from({ length: MAX_RINGS }, (_, i) =>
+      clampRing(p.rings?.[i], defPreset.rings[i])
+    );
     pRings[0].enabled = true;
     const skinOk = p.coreSkin && p.coreSkin in SKIN_DEFS ? p.coreSkin : defPreset.coreSkin;
     return {
@@ -109,6 +109,45 @@ export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined)
       )
     : [];
 
+  const validDrones = Array.isArray(parsed.unlockedDrones)
+    ? Array.from(new Set(parsed.unlockedDrones.filter((d): d is DroneId => DRONE_ORDER.includes(d as DroneId))))
+    : [];
+
+  const equippedDrones = Array.isArray(parsed.equippedDrones)
+    ? Array.from(new Set(parsed.equippedDrones.filter((d): d is DroneId => validDrones.includes(d)))).slice(
+        0,
+        MAX_EQUIPPED_DRONES
+      )
+    : [];
+
+  const droneLevels: Record<DroneId, number> = {
+    drone_laser: num(parsed.droneLevels?.drone_laser, 1, 1),
+    drone_frost: num(parsed.droneLevels?.drone_frost, 1, 1),
+    drone_repair: num(parsed.droneLevels?.drone_repair, 1, 1),
+    drone_nova: num(parsed.droneLevels?.drone_nova, 1, 1),
+    drone_vamp: num(parsed.droneLevels?.drone_vamp, 1, 1),
+    drone_gold: num(parsed.droneLevels?.drone_gold, 1, 1),
+  };
+
+  const storyRaw = parsed.story;
+  const cleanStars: Record<number, number> = {};
+  if (storyRaw?.stars && typeof storyRaw.stars === 'object') {
+    for (const [k, v] of Object.entries(storyRaw.stars)) {
+      const ch = Number(k);
+      if (Number.isFinite(ch) && ch >= 1 && ch <= 40 && typeof v === 'number' && v >= 1) {
+        cleanStars[ch] = Math.min(3, Math.floor(v));
+      }
+    }
+  }
+  const story: SaveData['story'] = {
+    unlockedChapter: Math.min(40, num(storyRaw?.unlockedChapter, 1, 1)),
+    stars: cleanStars,
+    claimedMilestones: Array.isArray(storyRaw?.claimedMilestones)
+      ? Array.from(new Set(storyRaw.claimedMilestones.filter((m): m is number => typeof m === 'number')))
+      : [],
+    lastChapter: Math.min(40, num(storyRaw?.lastChapter, 1, 1)),
+  };
+
   const today = getTodayKey();
   const sameDay = parsed.daily?.dateKey === today && Array.isArray(parsed.daily?.missions) && parsed.daily.missions.length === 3;
   const daily: SaveData['daily'] = {
@@ -116,6 +155,7 @@ export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined)
     completedChallenge: sameDay ? Boolean(parsed.daily?.completedChallenge) : false,
     streakDays: num(parsed.daily?.streakDays, 0),
     lastClaimDate: typeof parsed.daily?.lastClaimDate === 'string' ? parsed.daily.lastClaimDate : '',
+    freeWheelDate: typeof parsed.daily?.freeWheelDate === 'string' ? parsed.daily.freeWheelDate : '',
     missions: sameDay ? parsed.daily!.missions : createDailyMissions(today),
   };
 
@@ -161,13 +201,17 @@ export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined)
       parsed.difficulty === 'relax' ||
       parsed.difficulty === 'normal' ||
       parsed.difficulty === 'shuttle' ||
-      parsed.difficulty === 'chaos'
+      parsed.difficulty === 'chaos' ||
+      parsed.difficulty === 'omega'
         ? parsed.difficulty
         : defaults.difficulty,
     selectedSkin: parsed.selectedSkin && parsed.selectedSkin in SKIN_DEFS ? parsed.selectedSkin : defaults.selectedSkin,
     unlockedSkins: validSkins,
     unlockedRelics: validRelics,
     equippedRelics,
+    unlockedDrones: validDrones,
+    equippedDrones,
+    droneLevels,
     unlockedAchievements: Array.isArray(parsed.unlockedAchievements) ? Array.from(new Set(parsed.unlockedAchievements)) : [],
     claimedAchievements: Array.isArray(parsed.claimedAchievements) ? Array.from(new Set(parsed.claimedAchievements)) : [],
     enemyKillsByType: { ...createEmptyEnemyKills(), ...(parsed.enemyKillsByType || {}) },
@@ -179,6 +223,9 @@ export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined)
       bossrush: num(parsed.bestStage?.bossrush, 1, 1),
       daily: num(parsed.bestStage?.daily, 1, 1),
       chaos: num(parsed.bestStage?.chaos, 1, 1),
+      story: num(parsed.bestStage?.story, 1, 1),
+      horde: num(parsed.bestStage?.horde, 1, 1),
+      rush: num(parsed.bestStage?.rush, 1, 1),
     },
     lastStage: {
       campaign: num(parsed.lastStage?.campaign, 1, 1),
@@ -186,6 +233,9 @@ export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined)
       bossrush: num(parsed.lastStage?.bossrush, 1, 1),
       daily: num(parsed.lastStage?.daily, 1, 1),
       chaos: num(parsed.lastStage?.chaos, 1, 1),
+      story: num(parsed.lastStage?.story, 1, 1),
+      horde: num(parsed.lastStage?.horde, 1, 1),
+      rush: num(parsed.lastStage?.rush, 1, 1),
     },
     bestScore: { ...defaults.bestScore, ...(parsed.bestScore || {}) },
     bestStreak: num(parsed.bestStreak, 0),
@@ -201,6 +251,9 @@ export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined)
     totalShuttleBursts: num(parsed.totalShuttleBursts, 0),
     totalUpgradesPurchased: num(parsed.totalUpgradesPurchased, 0),
     totalAlchemyUses: num(parsed.totalAlchemyUses, 0),
+    totalWheelSpins: num(parsed.totalWheelSpins, 0),
+    totalCardsPicked: num(parsed.totalCardsPicked, 0),
+    story,
     daily,
     settings: {
       muted: Boolean(parsed.settings?.muted ?? defaults.settings.muted),
@@ -211,6 +264,12 @@ export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined)
         parsed.settings?.graphics === 'low' || parsed.settings?.graphics === 'ultra' || parsed.settings?.graphics === 'standard'
           ? parsed.settings.graphics
           : 'standard',
+      lang:
+        typeof parsed.settings?.lang === 'string' && LANG_ORDER.includes(parsed.settings.lang as LangCode)
+          ? (parsed.settings.lang as LangCode)
+          : defaults.settings.lang,
+      autoSkills: Boolean(parsed.settings?.autoSkills ?? false),
+      tutorialSeen: Boolean(parsed.settings?.tutorialSeen ?? false),
     },
   };
 }

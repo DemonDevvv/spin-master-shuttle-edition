@@ -1,5 +1,6 @@
-import { ArrowRight, Coins, Home, Play, RotateCcw, Trophy, Wrench } from 'lucide-react';
+import { ArrowRight, BookOpen, Coins, Home, Play, RotateCcw, Star, Trophy, Wrench } from 'lucide-react';
 import { DIFFICULTY_DEFS, WORLD_DEFS } from '../game/config';
+import { getDict } from '../game/i18n';
 import { HudSnapshot } from '../game/types';
 
 interface EndModalProps {
@@ -10,6 +11,7 @@ interface EndModalProps {
   onRestart: () => void;
   onOpenUpgrades: () => void;
   onReturnTitle: () => void;
+  onStoryOutro?: (chapterId: number) => void;
 }
 
 export function EndModal({
@@ -20,26 +22,38 @@ export function EndModal({
   onRestart,
   onOpenUpgrades,
   onReturnTitle,
+  onStoryOutro,
 }: EndModalProps) {
   if (hud.phase !== 'paused' && hud.phase !== 'stage_clear' && hud.phase !== 'gameover' && hud.phase !== 'victory') {
     return null;
   }
 
+  const t = getDict(hud.lang);
   const isDaily = hud.mode === 'daily';
   const isChaos = hud.mode === 'chaos';
+  const isStory = hud.mode === 'story';
+  const isHorde = hud.mode === 'horde';
+  const isRush = hud.mode === 'rush';
+  const storyStars = isStory ? hud.story.stars[hud.storyChapterId] || 0 : 0;
   const titleMap = {
-    paused: 'Pausa',
+    paused: t.pauseTitle,
     stage_clear: isDaily
-      ? 'Reto diario superado'
+      ? t.stageClearTitle
+      : isStory
+      ? `${t.storyChapterLabel} ${hud.storyChapterId}`
+      : isHorde
+      ? `OLEADA ${hud.stage}`
       : isChaos
-      ? `CAOS ${hud.stage} superado`
-      : `STAGE ${hud.stage} superado`,
-    gameover: 'Núcleo destruido',
-    victory: isDaily
-      ? '¡Reto diario completado!'
-      : isChaos
-      ? '¡Caos dominado!'
-      : '¡Campaña completada!',
+      ? `CAOS ${hud.stage}`
+      : `${t.stageClearTitle} · ${hud.stage}`,
+    gameover: t.gameOverTitle,
+    victory: isStory
+      ? t.storyVictoryTitle
+      : isRush
+      ? `${t.modeRush} · ${t.victoryTitle}`
+      : isDaily
+      ? t.dailyChallenge
+      : t.victoryTitle,
   };
 
   const accentMap = {
@@ -72,13 +86,23 @@ export function EndModal({
           <h2 className={`text-xl font-black tracking-wide ${accentMap[hud.phase]}`}>
             {titleMap[hud.phase]}
           </h2>
+          {isStory && (hud.phase === 'stage_clear' || hud.phase === 'victory') && (
+            <div className="mt-1.5 flex items-center justify-center gap-1">
+              {[1, 2, 3].map((s) => (
+                <Star
+                  key={s}
+                  className={`w-5 h-5 ${s <= storyStars ? 'fill-amber-300 text-amber-300' : 'text-slate-600'}`}
+                />
+              ))}
+            </div>
+          )}
           <p className="mt-1 text-xs text-sky-200/80 tabular-nums">
             {worldDef.name} · {diffDef.name}
           </p>
           <p className="mt-0.5 text-[11px] text-sky-300/70 tabular-nums">
-            {hud.mode === 'infinite'
-              ? `Puntuación: ${hud.stats.score} · Récord ${hud.bestScore.infinite} pts`
-              : `Puntuación: ${hud.stats.score} · Récord Stage ${hud.bestStage[hud.mode]}`}
+            {hud.mode === 'infinite' || isRush
+              ? `${t.scoreLabel}: ${hud.stats.score} · ${t.recordLabel} ${hud.bestScore[hud.mode]}`
+              : `${t.scoreLabel}: ${hud.stats.score} · ${t.recordLabel} ${hud.bestStage[hud.mode]}`}
           </p>
         </div>
 
@@ -99,18 +123,28 @@ export function EndModal({
               className="h-11 w-full rounded-xl bg-sky-400 text-slate-950 font-black text-sm flex items-center justify-center gap-2 cursor-pointer"
             >
               <Play className="w-4 h-4 fill-slate-950" />
-              Reanudar
+              {t.resume}
             </button>
           )}
 
           {hud.phase === 'stage_clear' && (
             <>
+              {isStory && onStoryOutro && (
+                <button
+                  type="button"
+                  onClick={() => onStoryOutro(hud.storyChapterId)}
+                  className="h-11 w-full rounded-xl bg-gradient-to-r from-amber-400 to-rose-400 text-slate-950 font-black text-sm flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <BookOpen className="w-4 h-4" />
+                  {t.storyContinue}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onNextStage}
                 className="h-11 w-full rounded-xl bg-emerald-400 text-slate-950 font-black text-sm flex items-center justify-center gap-2 cursor-pointer"
               >
-                Siguiente Stage
+                {t.nextStage}
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button
@@ -119,7 +153,7 @@ export function EndModal({
                 className="h-10 w-full rounded-xl border border-sky-400/40 bg-[#0d2750] text-sky-100 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Wrench className="w-3.5 h-3.5 text-sky-300" />
-                Mejorar antes de avanzar
+                {t.improveFirst}
               </button>
             </>
           )}
@@ -132,10 +166,10 @@ export function EndModal({
                 className="h-11 w-full rounded-xl bg-amber-400 text-slate-950 font-black text-sm flex items-center justify-center gap-2 cursor-pointer tabular-nums"
               >
                 <Play className="w-4 h-4 fill-slate-950" />
-                CONTINUE rápido
+                {t.quickContinue}
                 <span className="flex items-center gap-0.5 text-xs font-extrabold opacity-80">
                   (<Coins className="w-3 h-3" />
-                  {hud.coins >= hud.continueCost ? hud.continueCost : 'Gratis'})
+                  {hud.coins >= hud.continueCost ? hud.continueCost : t.free})
                 </span>
               </button>
               <button
@@ -144,7 +178,7 @@ export function EndModal({
                 className="h-10 w-full rounded-xl bg-sky-500 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                Reiniciar partida
+                {t.restartRun}
               </button>
             </>
           )}
@@ -156,7 +190,7 @@ export function EndModal({
               className="h-11 w-full rounded-xl bg-amber-400 text-slate-950 font-black text-sm flex items-center justify-center gap-2 cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
-              Jugar de nuevo
+              {t.playAgain}
             </button>
           )}
 
@@ -168,7 +202,7 @@ export function EndModal({
                 className="h-9 rounded-xl border border-sky-400/25 bg-[#0a1d3d] text-sky-200 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                Reiniciar
+                {t.restart}
               </button>
             )}
             <button
@@ -179,7 +213,7 @@ export function EndModal({
               }`}
             >
               <Home className="w-3.5 h-3.5" />
-              Menú principal
+              {t.mainMenu}
             </button>
           </div>
         </div>

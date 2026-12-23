@@ -272,6 +272,22 @@ class SynthAudioEngine {
       this.tone(1040, 520, 0.18, 'triangle', 0.065, 0.07);
       this.tone(1320, 880, 0.2, 'sine', 0.058, 0.14);
       this.noiseBurst(4200, 'highpass', 1.2, 0.24, 0.07);
+    } else if (skill === 'blackhole') {
+      this.tone(180, 52, 0.34, 'sine', 0.14);
+      this.tone(360, 95, 0.3, 'triangle', 0.08, 0.03);
+      this.noiseBurst(900, 'lowpass', 1.5, 0.3, 0.09);
+    } else if (skill === 'laser') {
+      this.tone(1980, 420, 0.2, 'sawtooth', 0.065);
+      this.tone(1240, 260, 0.22, 'square', 0.038, 0.02);
+      this.noiseBurst(4800, 'highpass', 1.6, 0.14, 0.07);
+    } else if (skill === 'chrono') {
+      this.tone(1320, 660, 0.28, 'sine', 0.09);
+      this.tone(1980, 990, 0.32, 'triangle', 0.065, 0.04);
+      this.noiseBurst(5200, 'highpass', 2.2, 0.2, 0.05);
+    } else if (skill === 'meteor') {
+      this.tone(240, 58, 0.28, 'sawtooth', 0.085);
+      this.tone(120, 44, 0.34, 'sine', 0.14, 0.04);
+      this.noiseBurst(1400, 'bandpass', 1.0, 0.26, 0.11);
     } else {
       // Crystalline shield dome
       this.tone(329.63, 659.25, 0.28, 'sine', 0.095);
@@ -290,6 +306,18 @@ class SynthAudioEngine {
       this.tone(220, 58, 0.36, 'sawtooth', 0.1);
       this.noiseBurst(1200, 'lowpass', 0.8, 0.42, 0.15);
       this.tone(660, 1560, 0.3, 'triangle', 0.09, 0.03);
+    } else if (synergy === 'singularity') {
+      this.tone(140, 40, 0.48, 'sine', 0.2);
+      this.tone(1680, 320, 0.34, 'sawtooth', 0.075, 0.04);
+      this.noiseBurst(1400, 'bandpass', 1.3, 0.4, 0.13);
+    } else if (synergy === 'cataclysm') {
+      this.tone(210, 56, 0.46, 'sawtooth', 0.12);
+      this.tone(523.25, 1046.5, 0.34, 'triangle', 0.095, 0.05);
+      this.noiseBurst(1700, 'lowpass', 1.0, 0.44, 0.15);
+    } else if (synergy === 'timelock') {
+      this.tone(1760, 880, 0.36, 'sine', 0.1);
+      this.tone(1174.66, 587.33, 0.34, 'triangle', 0.085, 0.05);
+      this.noiseBurst(5000, 'highpass', 1.8, 0.3, 0.08);
     } else {
       this.tone(1568, 440, 0.3, 'triangle', 0.11);
       this.tone(2093, 1046, 0.26, 'sine', 0.085, 0.04);

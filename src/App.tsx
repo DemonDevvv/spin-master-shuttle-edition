@@ -4,11 +4,15 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { CardDraftModal } from './components/CardDraftModal';
 import { EndModal } from './components/EndModal';
 import { GameHUD } from './components/GameHUD';
+import { HowToPlayModal } from './components/HowToPlayModal';
+import { StoryCutsceneState, StoryModal } from './components/StoryModal';
 import { TitleScreen } from './components/TitleScreen';
 import { UpdateBanner } from './components/UpdateBanner';
 import { DrawerTab, UpgradeDrawer } from './components/UpgradeDrawer';
+import { WheelModal } from './components/WheelModal';
 import { SpinMasterEngine } from './game/engine';
 import { checkForUpdate, notifyOtaAppReady, RemoteVersionInfo } from './game/updateCheck';
 import { HudSnapshot } from './game/types';
@@ -16,9 +20,14 @@ import { HudSnapshot } from './game/types';
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<SpinMasterEngine | null>(null);
+  const autoGuideShownRef = useRef(false);
   const [hud, setHud] = useState<HudSnapshot | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('upgrades');
+  const [storyHubOpen, setStoryHubOpen] = useState(false);
+  const [storyCutscene, setStoryCutscene] = useState<StoryCutsceneState | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [wheelOpen, setWheelOpen] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<RemoteVersionInfo | null>(null);
   const [updateDismissed, setUpdateDismissed] = useState(false);
 
@@ -34,6 +43,13 @@ export default function App() {
       engineRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (hud && hud.phase === 'title' && !hud.tutorialSeen && !autoGuideShownRef.current) {
+      autoGuideShownRef.current = true;
+      setGuideOpen(true);
+    }
+  }, [hud]);
 
   useEffect(() => {
     notifyOtaAppReady();
@@ -79,7 +95,7 @@ export default function App() {
         />
 
         {/* Title Screen over live animated crystal core */}
-        {hud && hud.phase === 'title' && !drawerOpen && (
+        {hud && hud.phase === 'title' && !drawerOpen && !storyHubOpen && !storyCutscene && !guideOpen && !wheelOpen && (
           <TitleScreen
             hud={hud}
             onSelectMode={(m) => engineRef.current?.setMode(m)}
@@ -87,8 +103,13 @@ export default function App() {
             onSelectDifficulty={(d) => engineRef.current?.setDifficulty(d)}
             onStart={() => engineRef.current?.startNewRun()}
             onStartFresh={() => engineRef.current?.startNewRun(hud.mode, 1)}
+            onOpenStory={() => setStoryHubOpen(true)}
+            onOpenGuide={() => setGuideOpen(true)}
+            onOpenWheel={() => setWheelOpen(true)}
+            onToggleAutoSkills={() => engineRef.current?.toggleAutoSkills()}
             onOpenTab={(tab) => openUpgrades(tab)}
             onToggleMute={() => engineRef.current?.toggleMute()}
+            onSetLang={(lang) => engineRef.current?.setLanguage(lang)}
           />
         )}
 
@@ -106,11 +127,20 @@ export default function App() {
               else if (hud.phase === 'paused') engineRef.current?.setPaused(false);
             }}
             onCycleSpeed={() => engineRef.current?.cycleSpeed()}
+            onToggleAutoSkills={() => engineRef.current?.toggleAutoSkills()}
+          />
+        )}
+
+        {/* Tactical Omega Card Draft Modal (Horde wave clear & boss kills) */}
+        {hud && !drawerOpen && !storyCutscene && !storyHubOpen && (
+          <CardDraftModal
+            hud={hud}
+            onPickCard={(card) => engineRef.current?.pickTacticalCard(card)}
           />
         )}
 
         {/* Pause / Stage Clear / Victory / Game Over Modal */}
-        {hud && !drawerOpen && (
+        {hud && !drawerOpen && !storyCutscene && !storyHubOpen && (
           <EndModal
             hud={hud}
             onResume={() => engineRef.current?.setPaused(false)}
@@ -119,10 +149,58 @@ export default function App() {
             onRestart={() => engineRef.current?.startNewRun()}
             onOpenUpgrades={() => openUpgrades('rings')}
             onReturnTitle={() => engineRef.current?.returnToTitle()}
+            onStoryOutro={(chapterId) => setStoryCutscene({ chapterId, kind: 'outro' })}
           />
         )}
 
-        {/* Tabbed ULTRA MEGA V3 Workshop Drawer */}
+        {/* Beginner 3-Step Guide Modal */}
+        {hud && (
+          <HowToPlayModal
+            open={guideOpen}
+            hud={hud}
+            onClose={() => setGuideOpen(false)}
+            onMarkSeen={() => engineRef.current?.markTutorialSeen()}
+            onToggleAutoSkills={() => engineRef.current?.toggleAutoSkills()}
+          />
+        )}
+
+        {/* Daily Cosmic Lucky Wheel Modal */}
+        {hud && (
+          <WheelModal
+            open={wheelOpen}
+            hud={hud}
+            onClose={() => setWheelOpen(false)}
+            onSpinWheel={(useFree) => engineRef.current?.spinLuckyWheel(useFree) ?? null}
+          />
+        )}
+
+        {/* V4.0 Story Mode Hub & Cutscene Dialogues (40 Chapters / 8 Acts) */}
+        {hud && (
+          <StoryModal
+            open={storyHubOpen}
+            hud={hud}
+            cutscene={storyCutscene}
+            onClose={() => setStoryHubOpen(false)}
+            onSelectChapter={(chapterId) => {
+              setStoryHubOpen(false);
+              setStoryCutscene({ chapterId, kind: 'intro' });
+            }}
+            onClaimMilestone={(chapters) => engineRef.current?.claimStoryMilestone(chapters)}
+            onCutsceneFinish={(chapterId, kind) => {
+              setStoryCutscene(null);
+              if (kind === 'intro') {
+                engineRef.current?.startStoryChapter(chapterId);
+              } else if (chapterId < 40) {
+                setStoryCutscene({ chapterId: chapterId + 1, kind: 'intro' });
+              } else {
+                engineRef.current?.returnToTitle();
+                setStoryHubOpen(true);
+              }
+            }}
+          />
+        )}
+
+        {/* Tabbed ULTRA MEGA V4.0 PLUS Workshop Drawer */}
         {hud && (
           <UpgradeDrawer
             open={drawerOpen}
@@ -162,9 +240,15 @@ export default function App() {
             onConvertGoldToEssence={() => engineRef.current?.convertGoldToEssence()}
             onAscend={() => engineRef.current?.performAscension()}
             onRandomizeChaosBuild={() => engineRef.current?.randomizeChaosBuild()}
+            onToggleOrBuyDrone={(id) => engineRef.current?.toggleOrBuyDrone(id)}
+            onUpgradeDrone={(id) => engineRef.current?.upgradeDrone(id)}
+            onSetLang={(lang) => engineRef.current?.setLanguage(lang)}
+            onOptimizeRings={() => engineRef.current?.optimizeRings()}
+            onToggleAutoSkills={() => engineRef.current?.toggleAutoSkills()}
           />
         )}
       </div>
     </main>
   );
 }
+

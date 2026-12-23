@@ -1,7 +1,11 @@
 import { CSSProperties, useEffect, useState } from 'react';
 import {
+  Bomb,
+  Clock,
   Coins,
+  Crosshair,
   Diamond,
+  Disc,
   Flame,
   Heart,
   Pause,
@@ -25,6 +29,7 @@ import {
   SKILL_ORDER,
   WORLD_DEFS,
 } from '../game/config';
+import { getDict } from '../game/i18n';
 import { HudSnapshot, SkillId } from '../game/types';
 
 interface GameHUDProps {
@@ -36,12 +41,17 @@ interface GameHUDProps {
   onToggleMute: () => void;
   onTogglePause: () => void;
   onCycleSpeed: () => void;
+  onToggleAutoSkills: () => void;
 }
 
 function SkillIcon({ id, className, style }: { id: SkillId; className?: string; style?: CSSProperties }) {
   if (id === 'pulse') return <Zap className={className} style={style} />;
   if (id === 'overdrive') return <Flame className={className} style={style} />;
   if (id === 'storm') return <Sparkles className={className} style={style} />;
+  if (id === 'blackhole') return <Disc className={className} style={style} />;
+  if (id === 'laser') return <Crosshair className={className} style={style} />;
+  if (id === 'chrono') return <Clock className={className} style={style} />;
+  if (id === 'meteor') return <Bomb className={className} style={style} />;
   return <Shield className={className} style={style} />;
 }
 
@@ -54,6 +64,7 @@ export function GameHUD({
   onToggleMute,
   onTogglePause,
   onCycleSpeed,
+  onToggleAutoSkills,
 }: GameHUDProps) {
   const [bouncingSkill, setBouncingSkill] = useState<SkillId | null>(null);
   const [bounceSeq, setBounceSeq] = useState(0);
@@ -88,7 +99,9 @@ export function GameHUD({
   const dashOnCd = hud.dashCooldownLeft > 0.05;
 
   const diffShort =
-    hud.difficulty === 'chaos'
+    hud.difficulty === 'omega'
+      ? 'MEGA Ω'
+      : hud.difficulty === 'chaos'
       ? 'CAOS'
       : hud.difficulty === 'shuttle'
       ? 'PRO'
@@ -96,10 +109,32 @@ export function GameHUD({
       ? 'REL'
       : '';
 
+  const t = getDict(hud.lang);
+  const rankColor =
+    hud.rank === 'Ω'
+      ? '#f43f5e'
+      : hud.rank === 'SS'
+      ? '#e879f9'
+      : hud.rank === 'S'
+      ? '#fbbf24'
+      : hud.rank === 'A'
+      ? '#38bdf8'
+      : hud.rank === 'B'
+      ? '#34d399'
+      : '#94a3b8';
+
+  const isRush = hud.mode === 'rush';
+  const totalCardsPicked = Object.values(hud.activeCards || {}).reduce((acc, n) => acc + n, 0);
   const stageLabel = isInfinite
-    ? `INFINITO · ${clockText}`
+    ? `${t.modeInfinite.toUpperCase()} · ${clockText}`
+    : isRush
+    ? `⏱ ${Math.ceil(Math.max(0, hud.rushTimeLeft))}s`
+    : hud.mode === 'horde'
+    ? `OLEADA ${hud.stage}`
     : isDaily
-    ? 'RETO DIARIO'
+    ? t.dailyChallenge
+    : hud.mode === 'story'
+    ? `CAP. ${hud.storyChapterId}/40`
     : hud.mode === 'chaos'
     ? `CAOS ${hud.stage}`
     : hud.mode === 'bossrush'
@@ -113,7 +148,17 @@ export function GameHUD({
         <div className="flex items-center justify-between gap-2">
           {/* Left: Stage / Mode + World/Difficulty + Multiplier */}
           <div className="flex items-baseline gap-1.5 min-w-0">
-            <span className={`text-[13.5px] font-extrabold tracking-wide whitespace-nowrap tabular-nums ${hud.mode === 'chaos' ? 'text-fuchsia-300' : 'text-sky-300'}`}>
+            <span
+              className={`text-[13.5px] font-extrabold tracking-wide whitespace-nowrap tabular-nums ${
+                isRush && hud.rushTimeLeft < 15
+                  ? 'text-rose-400 animate-pulse'
+                  : hud.mode === 'chaos'
+                  ? 'text-fuchsia-300'
+                  : hud.mode === 'horde'
+                  ? 'text-emerald-300'
+                  : 'text-sky-300'
+              }`}
+            >
               {stageLabel}
             </span>
             <span className="text-[10px] font-bold text-slate-300/80 whitespace-nowrap tabular-nums">
@@ -124,6 +169,14 @@ export function GameHUD({
             {hud.multiplier > 1 && (
               <span className="text-xs font-bold text-amber-300 whitespace-nowrap tabular-nums">
                 ×{hud.multiplier.toFixed(hud.multiplier % 1 === 0 ? 0 : 1)}
+              </span>
+            )}
+            {hud.streak >= 3 && (
+              <span
+                className="text-[11px] font-black px-1 rounded leading-tight whitespace-nowrap"
+                style={{ color: rankColor, backgroundColor: `${rankColor}22`, border: `1px solid ${rankColor}55` }}
+              >
+                {hud.rank}
               </span>
             )}
             {hud.modifier !== 'none' && (
@@ -137,8 +190,20 @@ export function GameHUD({
             )}
           </div>
 
-          {/* Right: Speed, Mute, Pause */}
+          {/* Right: Auto, Speed, Mute, Pause */}
           <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={onToggleAutoSkills}
+              aria-label="Alternar Auto-Skills"
+              className={`h-8 px-2 rounded-md border text-[10px] font-extrabold active:scale-95 transition-transform cursor-pointer ${
+                hud.autoSkills
+                  ? 'border-emerald-400/70 bg-emerald-500/25 text-emerald-200'
+                  : 'border-slate-600/60 bg-[#0b1f40]/90 text-slate-400'
+              }`}
+            >
+              AUTO
+            </button>
             <button
               type="button"
               onClick={onCycleSpeed}
@@ -321,14 +386,14 @@ export function GameHUD({
           );
         })()}
 
-        {/* Compact Tactical Utility Row (Shuttle Burst + Chaos Gauge/Event + Dash) */}
-        <div className="mb-1.5 grid grid-cols-12 gap-1.5 items-center">
+        {/* Compact Tactical Utility Row (Shuttle Burst + Chaos Gauge/Event + Dash + Mejoras) */}
+        <div className="mb-1 grid grid-cols-12 gap-1 items-center">
           <button
             type="button"
             onClick={onShuttleBurst}
             disabled={!shuttleReady}
             aria-label="Sobrecarga Shuttle"
-            className={`relative col-span-5 h-7 rounded-lg border overflow-hidden flex items-center justify-center gap-1 text-[10px] font-extrabold tracking-tight transition-colors cursor-pointer disabled:cursor-default ${
+            className={`relative col-span-4 h-8 rounded-lg border overflow-hidden flex items-center justify-center gap-1 text-[9.5px] font-extrabold tracking-tight transition-colors cursor-pointer disabled:cursor-default ${
               hud.shuttleActiveLeft > 0
                 ? 'border-amber-300 bg-amber-400/25 text-amber-200'
                 : shuttleReady
@@ -345,15 +410,15 @@ export function GameHUD({
             <Zap className="relative w-3 h-3 shrink-0" />
             <span className="relative whitespace-nowrap tabular-nums">
               {hud.shuttleActiveLeft > 0
-                ? `SHUTTLE ${hud.shuttleActiveLeft.toFixed(1)}s`
+                ? `${hud.shuttleActiveLeft.toFixed(1)}s`
                 : shuttleReady
                 ? 'SHUTTLE!'
-                : `SHUTTLE ${shuttlePct}%`}
+                : `SH. ${shuttlePct}%`}
             </span>
           </button>
 
           <div
-            className="relative col-span-4 h-7 rounded-lg border overflow-hidden flex items-center justify-center gap-1 text-[9.5px] font-extrabold tracking-tight tabular-nums bg-[#120724]/90"
+            className="relative col-span-3 h-8 rounded-lg border overflow-hidden flex items-center justify-center gap-1 text-[9.5px] font-extrabold tracking-tight tabular-nums bg-[#120724]/90"
             style={{
               borderColor: activeChaosDef ? `${activeChaosDef.color}cc` : 'rgba(232, 121, 249, 0.35)',
               color: activeChaosDef ? activeChaosDef.color : '#f0abfc',
@@ -377,7 +442,7 @@ export function GameHUD({
             )}
             <Sparkles className="relative w-3 h-3 shrink-0" />
             <span className="relative whitespace-nowrap">
-              {activeChaosDef ? `${activeChaosDef.short} ${hud.chaosEventLeft.toFixed(0)}s` : `CAOS ${chaosPct}%`}
+              {activeChaosDef ? `${activeChaosDef.short} ${hud.chaosEventLeft.toFixed(0)}s` : `${chaosPct}%`}
             </span>
           </div>
 
@@ -386,7 +451,7 @@ export function GameHUD({
             onClick={onDash}
             disabled={dashOnCd}
             aria-label="Dash táctico"
-            className={`col-span-3 h-7 rounded-lg border flex items-center justify-center gap-1 text-[10px] font-extrabold whitespace-nowrap tabular-nums cursor-pointer disabled:cursor-default ${
+            className={`col-span-2 h-8 rounded-lg border flex items-center justify-center gap-0.5 text-[9.5px] font-extrabold whitespace-nowrap tabular-nums cursor-pointer disabled:cursor-default ${
               dashOnCd
                 ? 'border-slate-700/80 bg-[#071225]/90 text-slate-400'
                 : 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/30'
@@ -394,6 +459,16 @@ export function GameHUD({
           >
             <Wind className="w-3 h-3 shrink-0" />
             {dashOnCd ? `${hud.dashCooldownLeft.toFixed(1)}s` : 'DASH'}
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenUpgrades}
+            aria-label="Abrir mejoras"
+            className="col-span-3 h-8 rounded-lg border border-sky-400/75 bg-[#0c264d]/95 hover:bg-[#113364] text-white text-[9.5px] font-extrabold flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer px-1"
+          >
+            <Wrench className="w-3 h-3 text-sky-300 shrink-0" />
+            <span className="truncate">{t.btnUpgradesShort}</span>
           </button>
         </div>
 
@@ -407,11 +482,16 @@ export function GameHUD({
             <span className="text-[10px] font-bold tracking-wide text-amber-300 tabular-nums whitespace-nowrap">
               Encadena otra habilidad en {hud.synergyWindowLeft.toFixed(1)}s para sinergia
             </span>
+          ) : hud.lifetime.totalRuns <= 2 && hud.stage === 1 && hud.stats.kills < 5 ? (
+            <span className="text-[10px] font-bold text-cyan-300/90 whitespace-nowrap">
+              Arrastra con el dedo o usa Flechas para mover el núcleo
+            </span>
           ) : (
             <span className="text-[10px] font-medium text-sky-300/65 tabular-nums truncate">
-              {isInfinite ? `${hud.stats.kills} bajas` : `${hud.killsInStage}/${hud.killsTarget}`}
+              {isInfinite || isRush ? `${hud.stats.kills} bajas` : `${hud.killsInStage}/${hud.killsTarget}`}
               {' · '}Racha {hud.streak}
               {' · '}{hud.stats.dps} DPS
+              {totalCardsPicked > 0 ? ` · ${totalCardsPicked} Cartas` : ''}
               {hud.ascensions > 0 ? ` · A${hud.ascensions}` : ''}
               {hud.activeRingSynergies.length >= 2
                 ? ` · ${hud.activeRingSynergies.length} Sin. (+25%)`
@@ -422,8 +502,8 @@ export function GameHUD({
           )}
         </div>
 
-        {/* STRICT FIXED-SIZE ROW: 4 skills + MEJORAS */}
-        <div className="grid grid-cols-5 gap-1.5 items-stretch">
+        {/* STRICT FIXED-SIZE 4x2 GRID: 8 active skills */}
+        <div className="grid grid-cols-4 gap-1 items-stretch">
           {SKILL_ORDER.map((id) => {
             const def = SKILL_DEFS[id];
             const st = hud.skills[id];
@@ -445,7 +525,7 @@ export function GameHUD({
                 type="button"
                 onClick={() => handleSkillPress(id)}
                 aria-label={`${def.name} (${onCd ? `enfriamiento ${cdText}s` : 'lista'})`}
-                className={`skill-btn-fixed rounded-xl border-2 cursor-pointer ${isBouncing ? 'skill-btn-bounce' : ''}`}
+                className={`skill-btn-compact rounded-xl border-2 cursor-pointer ${isBouncing ? 'skill-btn-bounce' : ''}`}
                 style={{
                   backgroundColor: isActive ? def.bgActive : 'rgba(9, 24, 50, 0.94)',
                   borderColor: synergyReady ? '#fde047' : onCd ? 'rgba(71, 85, 105, 0.65)' : def.border,
@@ -453,17 +533,17 @@ export function GameHUD({
               >
                 <SkillIcon
                   id={id}
-                  className="w-5 h-5 shrink-0"
+                  className="w-4 h-4 shrink-0"
                   style={{ color: onCd ? '#64748b' : def.accent }}
                 />
                 <span
-                  className="text-[10.5px] font-extrabold leading-none tracking-tight whitespace-nowrap"
+                  className="text-[10px] font-extrabold leading-none tracking-tight whitespace-nowrap"
                   style={{ color: onCd ? '#94a3b8' : '#f1f5f9' }}
                 >
                   {def.name}
                 </span>
                 <span
-                  className="text-[9.5px] font-bold leading-none tabular-nums"
+                  className="text-[8.5px] font-bold leading-none tabular-nums"
                   style={{ color: synergyReady ? '#fde047' : onCd ? '#64748b' : def.accent }}
                 >
                   {def.cooldown}s
@@ -476,7 +556,7 @@ export function GameHUD({
                       style={{ transform: `scaleY(${ratio})` }}
                     />
                     <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="text-base font-black text-white tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                      <span className="text-sm font-black text-white tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
                         {cdText}
                       </span>
                     </div>
@@ -497,21 +577,6 @@ export function GameHUD({
               </button>
             );
           })}
-
-          <button
-            type="button"
-            onClick={onOpenUpgrades}
-            aria-label="Abrir mejoras"
-            className="skill-btn-fixed rounded-xl border-2 border-sky-400/80 bg-[#0c264d]/95 hover:bg-[#113364] cursor-pointer"
-          >
-            <Wrench className="w-5 h-5 text-sky-300 shrink-0" />
-            <span className="text-[10px] font-extrabold leading-none tracking-tight text-white whitespace-nowrap">
-              MEJORAS
-            </span>
-            <span className="text-[9.5px] font-bold leading-none text-amber-300 tabular-nums">
-              {hud.coins}
-            </span>
-          </button>
         </div>
       </footer>
     </div>
