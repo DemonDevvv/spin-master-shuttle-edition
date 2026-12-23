@@ -54,6 +54,119 @@ interface OtaManifest {
   checksum?: string;
 }
 
+/** Accept only the repository's published OTA ZIPs; discard punctuation accidentally
+ * appended by older error/manifest formatting before handing a URL to Capacitor. */
+function normalizeOtaZipUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const cleaned = value.trim().replace(/[.)\]]+$/, '');
+  try {
+    const url = new URL(cleaned);
+    const expectedPrefix = '/DemonDevvv/spin-master-shuttle-edition/ota/';
+    const fileName = url.pathname.startsWith(expectedPrefix) ? url.pathname.slice(expectedPrefix.length) : '';
+    const validFile = fileName === 'dist.zip' || /^dist-b\d+\.zip$/.test(fileName);
+    if (url.protocol !== 'https:' || url.hostname !== 'raw.githubusercontent.com') return undefined;
+    if (url.search || url.hash || !validFile) return undefined;
+    return url.toString();
+  } catch {
+    return undefined;
+  }
+}
+function getUpdaterPlugin(): CapacitorUpdaterPlugin | null {
+  if (typeof window === 'undefined') return null;
+  const cap = (window as WindowWithCapacitor).Capacitor;
+  const plugin = cap?.Plugins?.CapacitorUpdater;
+  if (!plugin || typeof plugin.download !== 'function' || typeof plugin.set !== 'function') {
+    return null;
+  }
+  return plugin;
+}
+
+/** True when running inside the Capacitor Android APK with the OTA updater plugin loaded. */
+export function isOtaSupported(): boolean {
+  return getUpdaterPlugin() !== null;
+}
+
+/** Confirms to the native CapacitorUpdater plugin that the current bundle started cleanly. */
+export function notifyOtaAppReady(): void {
+  const plugin = getUpdaterPlugin();
+  if (plugin && typeof plugin.notifyAppReady === 'function') {
+    plugin.notifyAppReady().catch(() => {
+      // Ignore silently on non-native environments
+    });
+  }
+}
+
+function normalizeSha256(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const clean = value.trim().toLowerCase();
+  return /^[a-f0-9]{64}$/.test(clean) ? clean : undefined;
+}
+
+/** Extracts a readable error string from Capacitor/JS errors. */
+export function formatUpdateError(err: unknown): string {
+  if (err && typeof err === 'object') {
+    const rec = err as { message?: unknown; code?: unknown };
+    if (typeof rec.message === 'string' && rec.message.trim()) {
+      const code = typeof rec.code === 'string' && rec.code.trim() ? ` [${rec.code.trim()}]` : '';
+      return `${rec.message.trim()}${code}`.slice(0, 220);
+    }
+  }
+  if (typeof err === 'string' && err.trim()) {
+    return err.trim().slice(0, 220);
+  }
+  return 'Error desconocido';
+}
+
+/** Downloads and applies the OTA zip directly inside the Android APK and reloads the app. */
+export async function applyOtaUpdate(info: RemoteVersionInfo): Promise<void> {
+  const plugin = getUpdaterPlugin();
+  if (!plugin?.download || !plugin?.set) {
+    throw new Error('OTA no disponible en este dispositivo.');
+  }
+  const checksum = normalizeSha256(info.otaChecksum);
+  if (!checksum) {
+    throw new Error('Manifiesto OTA sin checksum SHA-256 válido.');
+  }
+  const versionTag = info.runNumber ? `${info.versionName}-b${info.runNumber}` : `${info.versionName}-c${info.versionCode}`;
+  const primaryUrl = normalizeOtaZipUrl(info.otaZipUrl);
+  const urls = [...new Set([primaryUrl, OTA_FALLBACK_ZIP_URL].filter((url): url is string => Boolean(url)))];
+  if (urls.length === 0) throw new Error('El manifiesto no contiene una URL OTA válida.');
+  let bundle: { id: string; version?: string } | undefined;
+  let lastError: unknown;
+  for (const url of urls) {
+    try {
+      bundle = await plugin.download({ url, version: versionTag, checksum });
+      if (bundle?.id) break;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  if (!bundle?.id) {
+    throw new Error(`Descarga: ${formatUpdateError(lastError ?? 'No se pudo descargar el paquete OTA')}`);
+  }
+  if (!bundle?.id) {
+    throw new Error('Descarga incompleta (sin id de paquete).');
+  }
+  try {
+    await plugin.set({ id: bundle.id });
+  } catch (err) {
+    throw new Error(`Instalación: ${formatUpdateError(err)}`);
+  }
+}
+
+async function fetchOtaManifest(signal: AbortSignal): Promise<OtaManifest | null> {
+  const res = await fetch(OTA_MANIFEST_URL, {
+    cache: 'no-store',
+    signal,
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as OtaManifest;
+  if (!data || !normalizeOtaZipUrl(data.zipUrl)) return null;
+  data.zipUrl = normalizeOtaZipUrl(data.zipUrl);
+  return data;
+}
+
+
 async function fetchRemoteVersionJson(signal: AbortSignal): Promise<{ versionCode: number; notes: string } | null> {
   const res = await fetch(VERSION_CHECK_URL, { cache: 'no-store', signal });
   if (!res.ok) return null;
