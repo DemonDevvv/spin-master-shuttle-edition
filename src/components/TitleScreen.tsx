@@ -113,7 +113,7 @@ export function TitleScreen({
             fontSize="12"
             letterSpacing="3.8"
           >
-            CHAOS &amp; ENHANCES V3
+            ENHANCES &amp; SPINS V3.1
           </text>
         </svg>
       </div>
@@ -187,6 +187,9 @@ export function TitleScreen({
               );
             })}
           </div>
+          <p className="text-center text-[10px] text-sky-200/75 truncate px-1">
+            {MODE_LABELS[hud.mode].desc}
+          </p>
         </div>
 
         {/* Primary CTA */}

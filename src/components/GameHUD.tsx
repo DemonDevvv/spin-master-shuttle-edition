@@ -412,6 +412,7 @@ export function GameHUD({
               {isInfinite ? `${hud.stats.kills} bajas` : `${hud.killsInStage}/${hud.killsTarget}`}
               {' · '}Racha {hud.streak}
               {' · '}{hud.stats.dps} DPS
+              {hud.ascensions > 0 ? ` · A${hud.ascensions}` : ''}
               {hud.activeRingSynergies.length > 0
                 ? ` · ${RING_SYNERGY_DEFS[hud.activeRingSynergies[0]].name}`
                 : ''}

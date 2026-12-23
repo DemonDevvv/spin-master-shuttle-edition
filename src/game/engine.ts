@@ -1,6 +1,8 @@
 import { audio } from './audio';
 import {
   ACHIEVEMENT_DEFS,
+  ALCHEMY_ESSENCE_GAIN,
+  ALCHEMY_GOLD_TO_ESSENCE_COST,
   ARENA_H,
   ARENA_W,
   BASE_HEART_REGEN_SEC,
@@ -43,6 +45,7 @@ import {
   SKILL_ORDER,
   SKIN_DEFS,
   STAGE_DIFFICULTY_STEP,
+  STARTER_BLADES,
   SYNERGY_DEFS,
   UPGRADES_PER_HEART,
   WORLD_DEFS,
@@ -680,8 +683,26 @@ export class SpinMasterEngine {
     return true;
   }
 
+  convertGoldToEssence(): boolean {
+    audio.unlock();
+    if (this.save.coins < ALCHEMY_GOLD_TO_ESSENCE_COST) {
+      audio.playError();
+      return false;
+    }
+    this.save.coins -= ALCHEMY_GOLD_TO_ESSENCE_COST;
+    this.save.chaosEssence = (this.save.chaosEssence || 0) + ALCHEMY_ESSENCE_GAIN;
+    this.stats.essenceEarned += ALCHEMY_ESSENCE_GAIN;
+    audio.playEnhance();
+    this.showBanner('Alquimia completa', `-${ALCHEMY_GOLD_TO_ESSENCE_COST} oro · +${ALCHEMY_ESSENCE_GAIN} Esencia`, 'violet');
+    this.persist();
+    this.emitHud();
+    return true;
+  }
+
   randomizeChaosBuild(): void {
     audio.unlock();
+    const owned = this.save.unlockedBlades.length > 0 ? this.save.unlockedBlades : STARTER_BLADES;
+    const ownedSet = new Set<BladeType>(owned);
     const pairs: [BladeType, BladeType, BladeType][] = [
       ['solar', 'void', 'chaos'],
       ['chaos', 'crystal', 'plasma'],
@@ -689,7 +710,15 @@ export class SpinMasterEngine {
       ['void', 'vortex', 'saw'],
       ['solar', 'orbit', 'crystal'],
     ];
-    const pick = pairs[Math.floor(Math.random() * pairs.length)];
+    const validPairs = pairs.filter((p) => p.every((b) => ownedSet.has(b)));
+    const pick: [BladeType, BladeType, BladeType] =
+      validPairs.length > 0
+        ? validPairs[Math.floor(Math.random() * validPairs.length)]
+        : [
+            owned[Math.floor(Math.random() * owned.length)],
+            owned[Math.floor(Math.random() * owned.length)],
+            owned[Math.floor(Math.random() * owned.length)],
+          ];
     for (let i = 0; i < 3; i++) {
       this.save.rings[i].bladeType = pick[i];
       this.save.rings[i].direction = i % 2 === 0 ? 'cw' : 'ccw';
@@ -1211,8 +1240,32 @@ export class SpinMasterEngine {
     return true;
   }
 
+  unlockBlade(type: BladeType): boolean {
+    audio.unlock();
+    if (this.save.unlockedBlades.includes(type)) return true;
+    const def = BLADE_DEFS[type];
+    if (this.save.coins < def.unlockCost) {
+      audio.playError();
+      return false;
+    }
+    this.save.coins -= def.unlockCost;
+    const prevBonus = Math.floor(this.getTotalUpgrades() / UPGRADES_PER_HEART);
+    this.save.unlockedBlades.push(type);
+    this.save.totalUpgradesPurchased += 1;
+    this.syncUpgradeHearts(prevBonus);
+    audio.playUpgrade();
+    this.showBanner(`Spin desbloqueado: ${def.name}`, def.desc, 'amber');
+    this.persist();
+    this.emitHud();
+    return true;
+  }
+
   upgradeBladeLevel(type: BladeType): boolean {
     audio.unlock();
+    if (!this.save.unlockedBlades.includes(type)) {
+      audio.playError();
+      return false;
+    }
     const cost = getBladeUpgradeCost(type, this.save.bladeLevels[type]);
     if (this.save.coins < cost) {
       audio.playError();
@@ -1272,6 +1325,10 @@ export class SpinMasterEngine {
 
   setRingBladeType(ringIdx: 0 | 1 | 2, type: BladeType): void {
     audio.unlock();
+    if (!this.save.unlockedBlades.includes(type)) {
+      audio.playError();
+      return;
+    }
     this.save.rings[ringIdx].bladeType = type;
     audio.playUiTap();
     this.persist();
@@ -1429,10 +1486,12 @@ export class SpinMasterEngine {
     audio.unlock();
     const preset = this.save.presets[idx];
     if (!preset) return;
+    const safeBlade = (bt: BladeType, fallback: BladeType): BladeType =>
+      this.save.unlockedBlades.includes(bt) ? bt : fallback;
     this.save.rings = [
-      { ...preset.rings[0], enabled: true },
-      { ...preset.rings[1] },
-      { ...preset.rings[2] },
+      { ...preset.rings[0], enabled: true, bladeType: safeBlade(preset.rings[0].bladeType, this.save.rings[0].bladeType) },
+      { ...preset.rings[1], bladeType: safeBlade(preset.rings[1].bladeType, this.save.rings[1].bladeType) },
+      { ...preset.rings[2], bladeType: safeBlade(preset.rings[2].bladeType, this.save.rings[2].bladeType) },
     ];
     this.save.rotationMode = preset.rotationMode;
     if (this.save.unlockedSkins.includes(preset.coreSkin)) {
@@ -1961,7 +2020,7 @@ export class SpinMasterEngine {
 
   private getOrbitScale(): number {
     return (
-      (1 + (this.save.tree.blade_speed || 0) * 0.04) *
+      (1 + (this.save.tree.blade_speed || 0) * 0.04 + (this.save.enhances.blade_resonance || 0) * 0.04) *
       (this.shuttleActiveLeft > 0 ? 1.32 : 1) *
       (this.hasteLeft > 0 ? 1.25 : 1)
     );
@@ -2241,7 +2300,10 @@ export class SpinMasterEngine {
         'chaos_orb',
         'freeze_all',
       ];
+      const siphonLvl = this.save.enhances.essence_siphon || 0;
       if (this.hp < this.maxHp) pool.push('medkit', 'medkit');
+      if (siphonLvl >= 1) pool.push('chaos_orb');
+      if (siphonLvl >= 4) pool.push('chaos_orb');
       const pType = pool[Math.floor(Math.random() * pool.length)];
       this.pools.spawnPickup(66 + Math.random() * (ARENA_W - 132), 160 + Math.random() * (ARENA_H - 340), pType);
     }
@@ -3015,7 +3077,9 @@ export class SpinMasterEngine {
     this.pools.spawnBurst(en.x, en.y, color, Math.round((isBoss ? 36 : en.isElite ? 20 : 12) * pMult), isBoss ? 250 : 145, 'shard');
     this.pools.spawnWave(en.x, en.y, isBoss ? 155 : en.radius * 2.1, color, isBoss ? 0.55 : 0.26, isBoss ? 8 : 3, 'visual');
 
-    const essenceMult = (this.hasRelic('chaos_crown') ? 1.25 : 1) * (1 + (this.save.enhances.dark_fortune || 0) * 0.1);
+    const essenceMult =
+      (this.hasRelic('chaos_crown') ? 1.25 : 1) *
+      (1 + (this.save.enhances.dark_fortune || 0) * 0.1 + (this.save.enhances.essence_siphon || 0) * 0.12);
 
     if (isBoss) {
       this.stats.bossesKilled += 1;
@@ -5399,6 +5463,7 @@ export class SpinMasterEngine {
       stats: { ...this.stats },
       runUpgrades: { ...this.runUpgrades },
       coreLevel: this.save.coreLevel,
+      unlockedBlades: [...this.save.unlockedBlades],
       bladeLevels: { ...this.save.bladeLevels },
       rings: [
         { ...this.save.rings[0] },

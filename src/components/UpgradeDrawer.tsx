@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import {
   ACHIEVEMENT_DEFS,
+  ALCHEMY_ESSENCE_GAIN,
+  ALCHEMY_GOLD_TO_ESSENCE_COST,
   BESTIARY_ENTRIES,
   BLADE_DEFS,
   BLADE_ORDER,
@@ -63,6 +65,7 @@ interface UpgradeDrawerProps {
   onClose: () => void;
   onBuyRunUpgrade: (kind: keyof RunUpgrades) => void;
   onUpgradeCore: () => void;
+  onUnlockBlade: (type: BladeType) => void;
   onUpgradeBlade: (type: BladeType) => void;
   onUnlockRing: (ringIdx: 1 | 2) => void;
   onAddBlade: (ringIdx: 0 | 1 | 2) => void;
@@ -84,6 +87,7 @@ interface UpgradeDrawerProps {
   onImportBackup: (raw: string) => boolean;
   onResetProgress: () => void;
   onUpgradeEnhance: (id: EnhanceId) => void;
+  onConvertGoldToEssence: () => void;
   onAscend: () => void;
   onRandomizeChaosBuild: () => void;
 }
@@ -114,6 +118,7 @@ export function UpgradeDrawer({
   onClose,
   onBuyRunUpgrade,
   onUpgradeCore,
+  onUnlockBlade,
   onUpgradeBlade,
   onUnlockRing,
   onAddBlade,
@@ -135,11 +140,13 @@ export function UpgradeDrawer({
   onImportBackup,
   onResetProgress,
   onUpgradeEnhance,
+  onConvertGoldToEssence,
   onAscend,
   onRandomizeChaosBuild,
 }: UpgradeDrawerProps) {
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmAscend, setConfirmAscend] = useState(false);
+  const [selectedBladeInfo, setSelectedBladeInfo] = useState<BladeType>('steel');
   const [backupText, setBackupText] = useState('');
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
   const [extrasSub, setExtrasSub] = useState<'skins' | 'almanac' | 'stats'>('skins');
@@ -181,13 +188,28 @@ export function UpgradeDrawer({
     hud.daily.missions.filter((m) => !m.claimed && m.progress >= m.target).length +
     hud.unlockedAchievements.filter((id) => !hud.claimedAchievements.includes(id)).length;
 
+  const affordableEnhancesCount = ENHANCE_ORDER.filter((id) => {
+    const def = ENHANCE_DEFS[id];
+    const lvl = hud.enhances?.[id] ?? 0;
+    return lvl < def.maxLevel && hud.chaosEssence >= getEnhanceCost(id, lvl);
+  }).length;
+
+  const unlockedBladeSet = new Set<BladeType>(hud.unlockedBlades ?? ['steel', 'ice']);
+  const inspectedDef = BLADE_DEFS[selectedBladeInfo];
+  const inspectedUnlocked = unlockedBladeSet.has(selectedBladeInfo);
+  const inspectedLvl = hud.bladeLevels[selectedBladeInfo] ?? 1;
+  const inspectedUpgradeCost = getBladeUpgradeCost(selectedBladeInfo, inspectedLvl);
+  const canUnlockInspected = !inspectedUnlocked && hud.coins >= inspectedDef.unlockCost;
+  const canUpgradeInspected = inspectedUnlocked && hud.coins >= inspectedUpgradeCost;
+  const canAlchemy = hud.coins >= ALCHEMY_GOLD_TO_ESSENCE_COST;
+
   return (
     <div className="absolute inset-0 z-40 flex flex-col justify-end bg-[#020612]/78 animate-fade-in-fast">
       <div className="max-h-[82%] w-full flex flex-col rounded-t-2xl border-t-2 border-sky-400/65 bg-[#061329] shadow-[0_-12px_40px_rgba(2,6,23,0.92)]">
         {/* Clean compact header */}
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-sky-500/20">
           <div className="min-w-0">
-            <h2 className="text-sm font-black text-white">Taller V3 · Chaos &amp; Enhances</h2>
+            <h2 className="text-sm font-black text-white">Taller v3.1 · Enhances &amp; Spins</h2>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-[11px] tabular-nums">
               <span className="flex items-center gap-1 font-bold text-amber-300">
                 <Coins className="w-3.5 h-3.5" />
@@ -226,8 +248,8 @@ export function UpgradeDrawer({
         <div className="grid grid-cols-5 gap-1 px-2 py-1.5 border-b border-sky-500/15 bg-[#050f22]">
           {(
             [
-              { id: 'upgrades', label: 'Mejoras' },
-              { id: 'rings', label: 'Anillos' },
+              { id: 'upgrades', label: affordableEnhancesCount > 0 ? `Mejoras·${affordableEnhancesCount}` : 'Mejoras' },
+              { id: 'rings', label: `Anillos·${unlockedBladeSet.size}` },
               { id: 'relics', label: 'Reliquias' },
               { id: 'missions', label: unclaimedMissionsCount > 0 ? `Logros·${unclaimedMissionsCount}` : 'Logros' },
               { id: 'extras', label: 'Más' },
@@ -366,14 +388,25 @@ export function UpgradeDrawer({
                 })}
               </div>
 
-              {/* V3 Enhances del Caos (Esencia) */}
+              {/* v3.1 Enhances del Caos (Esencia) + Alquimia */}
               <div className="space-y-1.5 pt-2">
-                <div className="flex items-center justify-between px-0.5">
-                  <span className="text-[11px] font-bold text-fuchsia-300">Enhances del Caos (Esencia)</span>
-                  <span className="text-[10.5px] font-bold text-fuchsia-200 tabular-nums flex items-center gap-1">
-                    <Sparkles className="w-3 h-3" />
-                    {hud.chaosEssence} E
+                <div className="flex items-center justify-between gap-2 px-0.5">
+                  <span className="text-[11px] font-bold text-fuchsia-300">
+                    Enhances ({ENHANCE_ORDER.length}) · {hud.chaosEssence} E
                   </span>
+                  <button
+                    type="button"
+                    disabled={!canAlchemy}
+                    onClick={onConvertGoldToEssence}
+                    className={`h-7 px-2 rounded-lg border text-[10px] font-extrabold flex items-center gap-1 tabular-nums cursor-pointer whitespace-nowrap ${
+                      canAlchemy
+                        ? 'border-amber-300/60 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25'
+                        : 'border-slate-700 bg-slate-900/70 text-slate-500 cursor-not-allowed'
+                    }`}
+                  >
+                    <Coins className="w-3 h-3" />
+                    {ALCHEMY_GOLD_TO_ESSENCE_COST} → +{ALCHEMY_ESSENCE_GAIN} E
+                  </button>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {ENHANCE_ORDER.map((id) => {
@@ -477,14 +510,14 @@ export function UpgradeDrawer({
             </>
           )}
 
-          {/* TAB 2: ANILLOS (12 hojas + 6 Sinergias de anillo + Build Caos) */}
+          {/* TAB 2: ANILLOS (12 spins desbloqueables + ficha detallada + 6 sinergias) */}
           {tab === 'rings' && (
             <div className="space-y-2.5">
               {/* Ring Synergies */}
               <div className="rounded-xl border border-amber-400/25 bg-[#091b38] p-2.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="text-[11px] font-bold text-amber-200">
-                    Sinergias de anillo ({hud.activeRingSynergies.length}/6 activas)
+                    Sinergias ({hud.activeRingSynergies.length}/6 activas)
                   </div>
                   <button
                     type="button"
@@ -503,16 +536,67 @@ export function UpgradeDrawer({
                       <div
                         key={sid}
                         className={`rounded-lg border px-2 py-1.5 ${
-                          active ? 'border-amber-300/60 bg-amber-400/12' : 'border-slate-700/50 bg-[#061124] opacity-65'
+                          active ? 'border-amber-300/60 bg-amber-400/12' : 'border-slate-700/50 bg-[#061124] opacity-75'
                         }`}
                       >
                         <div className="text-[10.5px] font-extrabold truncate" style={{ color: active ? def.color : '#cbd5e1' }}>
                           {def.name}
                         </div>
-                        <div className="text-[9.5px] text-slate-300/80 truncate">{def.pairLabel}</div>
+                        <div className="text-[9px] font-bold text-slate-300/80">{def.pairLabel}</div>
+                        <div className="mt-0.5 text-[8.5px] text-slate-300/75 leading-tight">{def.desc}</div>
                       </div>
                     );
                   })}
+                </div>
+              </div>
+
+              {/* Detailed Spin Description Card */}
+              <div
+                className="rounded-xl border p-2.5 space-y-2 bg-[#0a1d3d]"
+                style={{ borderColor: `${inspectedDef.color}77` }}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-black" style={{ color: inspectedDef.color }}>
+                        Spin {inspectedDef.name}
+                      </span>
+                      <span className="text-[9.5px] font-bold text-slate-300 tabular-nums">
+                        {inspectedUnlocked ? `N${inspectedLvl}` : 'Bloqueado'}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[10.5px] text-slate-200/90 leading-snug">{inspectedDef.desc}</p>
+                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[9.5px] font-bold text-sky-200/85 tabular-nums">
+                      <span>Daño: {Math.round(inspectedDef.baseDmg * (1 + (inspectedLvl - 1) * 0.16))}</span>
+                      <span>Alcance: {inspectedDef.reach}px</span>
+                      <span>Cadencia: {(1 / inspectedDef.hitCd).toFixed(1)}/s</span>
+                    </div>
+                  </div>
+                  {!inspectedUnlocked ? (
+                    <button
+                      type="button"
+                      disabled={!canUnlockInspected}
+                      onClick={() => onUnlockBlade(selectedBladeInfo)}
+                      className={`h-9 px-2.5 rounded-lg text-[10.5px] font-black shrink-0 flex items-center gap-1 tabular-nums cursor-pointer ${
+                        canUnlockInspected ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                      }`}
+                    >
+                      <Lock className="w-3 h-3" />
+                      {inspectedDef.unlockCost}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={!canUpgradeInspected}
+                      onClick={() => onUpgradeBlade(selectedBladeInfo)}
+                      className={`h-9 px-2.5 rounded-lg text-[10.5px] font-black shrink-0 flex items-center gap-1 tabular-nums cursor-pointer ${
+                        canUpgradeInspected ? 'bg-sky-400 text-slate-950' : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                      }`}
+                    >
+                      <Coins className="w-3 h-3" />
+                      {inspectedUpgradeCost}
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -539,6 +623,7 @@ export function UpgradeDrawer({
 
               {([0, 1, 2] as const).map((rIdx) => {
                 const ring = hud.rings[rIdx];
+                const equippedDef = BLADE_DEFS[ring.bladeType];
                 const unlockCost = RING_UNLOCK_COST[rIdx];
                 const extraCost =
                   RING_EXTRA_BLADE_COST[Math.max(0, Math.min(RING_EXTRA_BLADE_COST.length - 1, ring.count - 2))];
@@ -550,18 +635,26 @@ export function UpgradeDrawer({
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-black text-white">
-                        Anillo {rIdx + 1}{' '}
+                      <div className="min-w-0">
+                        <span className="text-xs font-black text-white">
+                          Anillo {rIdx + 1}{' '}
+                          {ring.enabled && (
+                            <span className="text-sky-300 font-bold tabular-nums">· {ring.count} hojas</span>
+                          )}
+                        </span>
                         {ring.enabled && (
-                          <span className="text-sky-300 font-bold tabular-nums">· {ring.count} hojas</span>
+                          <div className="text-[9.5px] text-slate-300/80 truncate">
+                            <span className="font-bold" style={{ color: equippedDef.color }}>{equippedDef.name}:</span>{' '}
+                            {equippedDef.desc}
+                          </div>
                         )}
-                      </span>
+                      </div>
                       {!ring.enabled ? (
                         <button
                           type="button"
                           disabled={hud.coins < unlockCost}
                           onClick={() => onUnlockRing(rIdx as 1 | 2)}
-                          className={`h-8 px-3 rounded-lg text-[11px] font-black flex items-center gap-1 tabular-nums cursor-pointer ${
+                          className={`h-8 px-3 rounded-lg text-[11px] font-black flex items-center gap-1 tabular-nums cursor-pointer shrink-0 ${
                             hud.coins >= unlockCost ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-500 cursor-not-allowed'
                           }`}
                         >
@@ -569,7 +662,7 @@ export function UpgradeDrawer({
                           {unlockCost}
                         </button>
                       ) : (
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             type="button"
                             onClick={() => onToggleRingDir(rIdx)}
@@ -599,21 +692,35 @@ export function UpgradeDrawer({
                       <div className="mt-2 grid grid-cols-4 gap-1">
                         {BLADE_ORDER.map((bt) => {
                           const def = BLADE_DEFS[bt];
+                          const unlocked = unlockedBladeSet.has(bt);
                           const active = ring.bladeType === bt;
                           return (
                             <button
                               key={bt}
                               type="button"
-                              onClick={() => onSetRingBlade(rIdx, bt)}
+                              onClick={() => {
+                                setSelectedBladeInfo(bt);
+                                if (unlocked) onSetRingBlade(rIdx, bt);
+                              }}
                               title={def.desc}
-                              className={`py-1.5 px-1 rounded-lg border text-center cursor-pointer ${
-                                active ? 'bg-[#123363]' : 'bg-[#071630] border-slate-700/70'
+                              className={`py-1.5 px-1 rounded-lg border text-center cursor-pointer transition-colors ${
+                                active
+                                  ? 'bg-[#123363]'
+                                  : unlocked
+                                  ? 'bg-[#071630] border-slate-700/70'
+                                  : 'bg-[#050d1c] border-slate-800 opacity-80'
                               }`}
-                              style={{ borderColor: active ? def.color : undefined }}
+                              style={{ borderColor: active ? def.color : selectedBladeInfo === bt ? `${def.color}99` : undefined }}
                             >
-                              <div className="text-[9.5px] font-extrabold truncate" style={{ color: def.color }}>
-                                {def.name}
+                              <div className="text-[9.5px] font-extrabold truncate flex items-center justify-center gap-0.5" style={{ color: unlocked ? def.color : '#94a3b8' }}>
+                                {!unlocked && <Lock className="w-2.5 h-2.5 shrink-0" />}
+                                <span className="truncate">{def.name}</span>
                               </div>
+                              {!unlocked && (
+                                <div className={`text-[8.5px] font-black tabular-nums ${hud.coins >= def.unlockCost ? 'text-amber-300' : 'text-slate-500'}`}>
+                                  {def.unlockCost}g
+                                </div>
+                              )}
                             </button>
                           );
                         })}
@@ -623,28 +730,41 @@ export function UpgradeDrawer({
                 );
               })}
 
-              <div className="text-[11px] font-bold text-sky-200/80 px-0.5 pt-1">Niveles de cuchilla ({BLADE_ORDER.length})</div>
+              <div className="text-[11px] font-bold text-sky-200/80 px-0.5 pt-1">
+                Spins ({unlockedBladeSet.size}/{BLADE_ORDER.length} desbloqueados)
+              </div>
               <div className="grid grid-cols-4 gap-1">
                 {BLADE_ORDER.map((bt) => {
                   const def = BLADE_DEFS[bt];
+                  const unlocked = unlockedBladeSet.has(bt);
                   const lvl = hud.bladeLevels[bt];
-                  const cost = getBladeUpgradeCost(bt, lvl);
+                  const cost = unlocked ? getBladeUpgradeCost(bt, lvl) : def.unlockCost;
                   const canBuy = hud.coins >= cost;
                   return (
                     <button
                       key={bt}
                       type="button"
-                      disabled={!canBuy}
-                      onClick={() => onUpgradeBlade(bt)}
+                      onClick={() => {
+                        setSelectedBladeInfo(bt);
+                        if (!unlocked && canBuy) onUnlockBlade(bt);
+                        else if (unlocked && canBuy) onUpgradeBlade(bt);
+                      }}
                       className={`p-2 rounded-xl border text-center cursor-pointer ${
-                        canBuy ? 'border-sky-400/30 bg-[#0a1d3d]' : 'border-slate-700/60 bg-[#071225] opacity-65 cursor-not-allowed'
+                        !unlocked
+                          ? canBuy
+                            ? 'border-amber-400/50 bg-[#1a1506]'
+                            : 'border-slate-700/60 bg-[#071225] opacity-70'
+                          : canBuy
+                          ? 'border-sky-400/30 bg-[#0a1d3d]'
+                          : 'border-slate-700/60 bg-[#071225] opacity-65'
                       }`}
                     >
-                      <div className="text-[10px] font-extrabold truncate" style={{ color: def.color }}>
-                        {def.short} · N{lvl}
+                      <div className="text-[10px] font-extrabold truncate flex items-center justify-center gap-0.5" style={{ color: unlocked ? def.color : '#cbd5e1' }}>
+                        {!unlocked && <Lock className="w-2.5 h-2.5 shrink-0 text-amber-300" />}
+                        <span>{unlocked ? `${def.short}·N${lvl}` : def.short}</span>
                       </div>
-                      <div className="mt-1 text-[10.5px] font-black text-amber-300 tabular-nums">
-                        {cost}
+                      <div className={`mt-1 text-[10px] font-black tabular-nums ${canBuy ? 'text-amber-300' : 'text-slate-500'}`}>
+                        {unlocked ? cost : `${cost}g`}
                       </div>
                     </button>
                   );

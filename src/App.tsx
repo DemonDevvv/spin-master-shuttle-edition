@@ -132,6 +132,7 @@ export default function App() {
             onClose={closeUpgrades}
             onBuyRunUpgrade={(k) => engineRef.current?.buyRunUpgrade(k)}
             onUpgradeCore={() => engineRef.current?.upgradeCoreLevel()}
+            onUnlockBlade={(b) => engineRef.current?.unlockBlade(b)}
             onUpgradeBlade={(b) => engineRef.current?.upgradeBladeLevel(b)}
             onUnlockRing={(idx) => engineRef.current?.unlockRing(idx)}
             onAddBlade={(idx) => engineRef.current?.addBladeToRing(idx)}
@@ -156,6 +157,7 @@ export default function App() {
               engineRef.current?.resetAllProgress();
             }}
             onUpgradeEnhance={(id) => engineRef.current?.upgradeEnhance(id)}
+            onConvertGoldToEssence={() => engineRef.current?.convertGoldToEssence()}
             onAscend={() => engineRef.current?.performAscension()}
             onRandomizeChaosBuild={() => engineRef.current?.randomizeChaosBuild()}
           />

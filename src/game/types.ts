@@ -70,7 +70,9 @@ export type EnhanceId =
   | 'shuttle_battery'
   | 'aether_aegis'
   | 'dark_fortune'
-  | 'living_overdrive';
+  | 'living_overdrive'
+  | 'blade_resonance'
+  | 'essence_siphon';
 
 export type ModifierId =
   | 'none'
@@ -226,6 +228,7 @@ export interface SaveData {
   chaosEssence: number;
   ascensions: number;
   coreLevel: number;
+  unlockedBlades: BladeType[];
   bladeLevels: Record<BladeType, number>;
   enhances: Record<EnhanceId, number>;
   rings: [RingConfig, RingConfig, RingConfig];
@@ -372,6 +375,7 @@ export interface HudSnapshot {
   stats: RunStats;
   runUpgrades: RunUpgrades;
   coreLevel: number;
+  unlockedBlades: BladeType[];
   bladeLevels: Record<BladeType, number>;
   rings: [RingConfig, RingConfig, RingConfig];
   rotationMode: 'cw' | 'ccw' | 'counter';

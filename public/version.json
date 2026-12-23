@@ -1,7 +1,7 @@
 {
-  "versionCode": 3,
-  "versionName": "3.0.0",
+  "versionCode": 4,
+  "versionName": "3.1.0",
   "title": "Actualización disponible",
-  "notes": "ULTRA MEGA V3 — Chaos and Enhances: Nuevo Modo Caos con medidor y 6 Eventos en vivo, dificultad Caos, 25 fases de Campaña, 2 nuevos biomas (Santuario Etéreo y Fosa del Abismo), 3 cuchillas (Vacío, Solar, Caos), 2 sinergias de anillo (Eclipse Solar y Convergencia Caótica), 4 enemigos (Teleportador, Nigromante, Magnetar, Mímico), Élites con afijos, 2 nuevos jefes (9 en total), 6 Enhances permanentes con Esencia del Caos, sistema de Ascensión, 4 nuevos Power-Ups (Clon, Vampiro, Orbe Caos, Cero Absoluto), 12 reliquias (3 ranuras), 16 logros, 10 skins y 12 modificadores.",
+  "notes": "v3.1 — Enhances y Spins: Desbloquea las 12 cuchillas (spins) de los anillos con monedas, nueva ficha detallada con descripción y estadísticas de cada spin y sinergia, 2 nuevos Enhances (Resonancia Orbital y Sifón de Esencia), Alquimia (400 oro → 5 Esencia), aviso de Enhances comprables y mejoras en la interfaz.",
   "downloadUrl": "https://github.com/DemonDevvv/spin-master-shuttle-edition/actions/workflows/build-apk-exe.yml"
 }

@@ -12,9 +12,10 @@ import {
   SAVE_KEY,
   SAVE_VERSION,
   SKIN_DEFS,
+  STARTER_BLADES,
   WORLD_ORDER,
 } from './config';
-import { CoreSkinId, RelicId, RingConfig, SaveData } from './types';
+import { BladeType, CoreSkinId, RelicId, RingConfig, SaveData } from './types';
 
 function clampRing(raw: Partial<RingConfig> | undefined, fallback: RingConfig): RingConfig {
   if (!raw || typeof raw !== 'object') return { ...fallback };
@@ -125,6 +126,20 @@ export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined)
     }
   }
 
+  const bladeLevels = { ...defaults.bladeLevels, ...(parsed.bladeLevels || {}) };
+  const inferredUnlocked = new Set<BladeType>(STARTER_BLADES);
+  if (Array.isArray(parsed.unlockedBlades)) {
+    for (const b of parsed.unlockedBlades) {
+      if (BLADE_ORDER.includes(b as BladeType)) inferredUnlocked.add(b as BladeType);
+    }
+  }
+  for (const r of rings) {
+    if (r.enabled) inferredUnlocked.add(r.bladeType);
+  }
+  for (const bt of BLADE_ORDER) {
+    if ((bladeLevels[bt] || 1) > 1) inferredUnlocked.add(bt);
+  }
+
   return {
     version: SAVE_VERSION,
     coins: num(parsed.coins, defaults.coins),
@@ -132,7 +147,8 @@ export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined)
     chaosEssence: num(parsed.chaosEssence, 0),
     ascensions: num(parsed.ascensions, 0),
     coreLevel: num(parsed.coreLevel, 1, 1),
-    bladeLevels: { ...defaults.bladeLevels, ...(parsed.bladeLevels || {}) },
+    unlockedBlades: Array.from(inferredUnlocked),
+    bladeLevels,
     enhances,
     rings,
     rotationMode:

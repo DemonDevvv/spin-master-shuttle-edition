@@ -39,6 +39,9 @@ export const BOSS_RUSH_COIN_MULT = 0.45;
 export const DASH_COOLDOWN_SEC = 2.5;
 export const SHUTTLE_BURST_DURATION = 4.5;
 export const STAGE_DIFFICULTY_STEP = 0.03; // +3% dificultad por cada stage
+export const ALCHEMY_GOLD_TO_ESSENCE_COST = 400;
+export const ALCHEMY_ESSENCE_GAIN = 5;
+export const STARTER_BLADES: BladeType[] = ['steel', 'ice'];
 
 export interface PowerUpMeta {
   id: 'fury' | 'haste' | 'midas' | 'crit_core' | 'aegis' | 'chrono' | 'clone' | 'vamp';
@@ -156,6 +159,8 @@ export const ENHANCE_ORDER: EnhanceId[] = [
   'aether_aegis',
   'dark_fortune',
   'living_overdrive',
+  'blade_resonance',
+  'essence_siphon',
 ];
 
 export const ENHANCE_DEFS: Record<EnhanceId, EnhanceDef> = {
@@ -218,6 +223,26 @@ export const ENHANCE_DEFS: Record<EnhanceId, EnhanceDef> = {
     costStep: 4,
     color: '#fb923c',
     format: (l) => `+${l * 8}%`,
+  },
+  blade_resonance: {
+    id: 'blade_resonance',
+    name: 'Resonancia Orbital',
+    desc: 'Amplía el radio y alcance de corte de todos los anillos',
+    maxLevel: 10,
+    baseCost: 5,
+    costStep: 4,
+    color: '#2dd4bf',
+    format: (l) => `+${l * 4}%`,
+  },
+  essence_siphon: {
+    id: 'essence_siphon',
+    name: 'Sifón de Esencia',
+    desc: 'Más Esencia en jefes/élites y mayor aparición de Orbe Caos',
+    maxLevel: 8,
+    baseCost: 6,
+    costStep: 4,
+    color: '#a855f7',
+    format: (l) => `+${l * 12}%`,
   },
 };
 
@@ -478,7 +503,7 @@ export const BLADE_DEFS: Record<BladeType, BladeDefinition> = {
     baseDmg: 17,
     reach: 23,
     hitCd: 0.24,
-    unlockCost: 0,
+    unlockCost: 120,
     baseUpgradeCost: 60,
     costMult: 1.35,
   },
@@ -493,7 +518,7 @@ export const BLADE_DEFS: Record<BladeType, BladeDefinition> = {
     baseDmg: 15,
     reach: 22,
     hitCd: 0.27,
-    unlockCost: 0,
+    unlockCost: 180,
     baseUpgradeCost: 70,
     costMult: 1.36,
   },
@@ -508,7 +533,7 @@ export const BLADE_DEFS: Record<BladeType, BladeDefinition> = {
     baseDmg: 13,
     reach: 25,
     hitCd: 0.13,
-    unlockCost: 0,
+    unlockCost: 240,
     baseUpgradeCost: 85,
     costMult: 1.38,
   },
@@ -523,7 +548,7 @@ export const BLADE_DEFS: Record<BladeType, BladeDefinition> = {
     baseDmg: 22,
     reach: 38,
     hitCd: 0.28,
-    unlockCost: 0,
+    unlockCost: 300,
     baseUpgradeCost: 90,
     costMult: 1.38,
   },
@@ -538,7 +563,7 @@ export const BLADE_DEFS: Record<BladeType, BladeDefinition> = {
     baseDmg: 16,
     reach: 29,
     hitCd: 0.26,
-    unlockCost: 0,
+    unlockCost: 380,
     baseUpgradeCost: 95,
     costMult: 1.37,
   },
@@ -553,7 +578,7 @@ export const BLADE_DEFS: Record<BladeType, BladeDefinition> = {
     baseDmg: 21,
     reach: 25,
     hitCd: 0.26,
-    unlockCost: 0,
+    unlockCost: 480,
     baseUpgradeCost: 100,
     costMult: 1.39,
   },
@@ -568,7 +593,7 @@ export const BLADE_DEFS: Record<BladeType, BladeDefinition> = {
     baseDmg: 24,
     reach: 27,
     hitCd: 0.29,
-    unlockCost: 0,
+    unlockCost: 600,
     baseUpgradeCost: 110,
     costMult: 1.4,
   },
@@ -583,7 +608,7 @@ export const BLADE_DEFS: Record<BladeType, BladeDefinition> = {
     baseDmg: 25,
     reach: 28,
     hitCd: 0.27,
-    unlockCost: 0,
+    unlockCost: 780,
     baseUpgradeCost: 120,
     costMult: 1.41,
   },
@@ -598,7 +623,7 @@ export const BLADE_DEFS: Record<BladeType, BladeDefinition> = {
     baseDmg: 26,
     reach: 29,
     hitCd: 0.28,
-    unlockCost: 0,
+    unlockCost: 920,
     baseUpgradeCost: 125,
     costMult: 1.41,
   },
@@ -613,7 +638,7 @@ export const BLADE_DEFS: Record<BladeType, BladeDefinition> = {
     baseDmg: 28,
     reach: 28,
     hitCd: 0.24,
-    unlockCost: 0,
+    unlockCost: 1200,
     baseUpgradeCost: 135,
     costMult: 1.42,
   },
@@ -1379,6 +1404,8 @@ export function createDefaultEnhances(): Record<EnhanceId, number> {
     aether_aegis: 0,
     dark_fortune: 0,
     living_overdrive: 0,
+    blade_resonance: 0,
+    essence_siphon: 0,
   };
 }
 
@@ -1396,6 +1423,7 @@ export function createDefaultSave(): SaveData {
     chaosEssence: 0,
     ascensions: 0,
     coreLevel: 1,
+    unlockedBlades: [...STARTER_BLADES],
     bladeLevels: {
       steel: 1,
       ice: 1,
