@@ -285,7 +285,12 @@ export async function checkForUpdate(timeoutMs = 2000): Promise<RemoteVersionInf
     }
 
     // 2) Fallback: newer Actions build without OTA manifest
-    if (LOCAL_RUN_NUMBER > 0 && latestBuild && latestBuild.run.run_number > LOCAL_RUN_NUMBER) {
+    if (
+      LOCAL_RUN_NUMBER > 0 &&
+      latestBuild &&
+      latestBuild.run.run_number > LOCAL_RUN_NUMBER &&
+      (!remoteMeta || remoteMeta.versionCode <= LOCAL_VERSION_CODE)
+    ) {
       const commitLine = (latestBuild.run.head_commit?.message ?? '').split('\n')[0].trim();
       return {
         versionCode: remoteMeta && remoteMeta.versionCode > LOCAL_VERSION_CODE ? remoteMeta.versionCode : LOCAL_VERSION_CODE,
@@ -309,9 +314,9 @@ export async function checkForUpdate(timeoutMs = 2000): Promise<RemoteVersionInf
         otaZipUrl: ota && ota.versionCode === remoteMeta.versionCode ? ota.zipUrl : undefined,
         otaChecksum: ota && ota.versionCode === remoteMeta.versionCode ? normalizeSha256(ota.checksum) : undefined,
         artifacts:
-          isOtaSupported() && ota && ota.versionCode === remoteMeta.versionCode
-            ? ['OTA']
-            : latestBuild?.artifacts,
+          ota && ota.versionCode === remoteMeta.versionCode
+            ? (isOtaSupported() ? ['OTA'] : latestBuild?.artifacts)
+            : undefined,
         runNumber: ota && ota.versionCode === remoteMeta.versionCode ? ota.runNumber : latestBuild?.run.run_number,
       };
     }
