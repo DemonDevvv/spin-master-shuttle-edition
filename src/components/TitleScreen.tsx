@@ -221,7 +221,7 @@ export function TitleScreen({
               fontSize="11.2"
               letterSpacing="3.1"
             >
-              EVEREST ZENITH V6.2
+              EVEREST ZENITH V6.3
             </text>
           </svg>
         </button>

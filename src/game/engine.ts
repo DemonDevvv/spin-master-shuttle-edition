@@ -1405,7 +1405,7 @@ export class SpinMasterEngine {
     if ((this.save.story.stars[50] || 0) > 0) unlock('everest_story_10');
     if ((this.save.story.stars[60] || 0) > 0) unlock('everest_story_12');
     if (this.save.unlockedBlades.length >= BLADE_ORDER.length) unlock('blade_god_36');
-    if (this.save.unlockedRelics.length >= 28) unlock('relic_42');
+    if (this.save.unlockedRelics.length >= RELIC_ORDER.length) unlock('relic_42');
     if (this.save.unlockedDrones.length >= 16) unlock('drone_16');
     if (detectRingSynergies(this.save.rings).length >= 4) unlock('synergy_30');
     if (this.save.bestStreak >= 100) unlock('everest_streak_100');

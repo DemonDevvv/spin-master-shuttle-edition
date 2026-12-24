@@ -55,6 +55,7 @@ npm run lint
 
 La versión pública se declara en `version.json`. El cliente compara `versionCode` remoto con `LOCAL_VERSION_CODE` en `src/game/updateCheck.ts`.
 
+- **v6.3.0 / versionCode 12**: allowlist OTA limitada a los ZIP oficiales de la rama `ota`; mejoras de rendimiento para rayos en cadena, explosiones y hordas; límite de seguridad de 72 enemigos simultáneos; navegación completa de los 12 actos de historia y logro de las 42 reliquias corregido.
 - **v6.2.0 / versionCode 11**: actualización OTA automática sin redirecciones a GitHub Actions, y workflow optimizado con una única compilación web compartida entre APK, EXE y OTA.
 - Cada ejecución del workflow `Build APK & EXE` genera el APK, el EXE portable y un ZIP web OTA.
 - El workflow publica `ota.json`, el archivo numerado `dist-bN.zip` y el alias estable `dist.zip` en la rama `ota`.
@@ -62,7 +63,7 @@ La versión pública se declara en `version.json`. El cliente compara `versionCo
 - Si falla el ZIP numerado, el cliente intenta el alias estable con el mismo checksum.
 - El workflow verifica la integridad del ZIP, la presencia de `index.html` en la raíz y que el alias sea idéntico al archivo numerado.
 
-**Prueba de actualización v6.1:** instala la v5 o v6.0, abre el juego con conexión y espera el aviso `Spin Master v6.1 disponible`. Pulsa `Reintentar` y, al terminar la instalación OTA, comprueba que la app vuelve a abrir con normalidad. La progresión se conserva porque la actualización sustituye el bundle web, no el almacenamiento local.
+**Prueba de actualización v6.3:** instala la v6.2 o una versión anterior, abre el juego con conexión y espera el aviso `Spin Master v6.3 disponible`. Pulsa `Reintentar` y, al terminar la instalación OTA, comprueba que la app vuelve a abrir con normalidad. La progresión se conserva porque la actualización sustituye el bundle web, no el almacenamiento local.
 
 **Importante:** el aviso OTA aparece cuando la compilación remota ya está publicada en la rama `ota`. El commit que cambia el código inicia automáticamente el workflow; espera a que termine correctamente antes de probar la actualización desde una APK antigua.
 
