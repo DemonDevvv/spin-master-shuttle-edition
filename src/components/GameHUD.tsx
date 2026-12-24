@@ -33,6 +33,7 @@ import {
   WORLD_DEFS,
 } from '../game/config';
 import { getDict } from '../game/i18n';
+import { STORY_CHAPTERS } from '../game/story';
 import { HudSnapshot, SkillId } from '../game/types';
 
 interface GameHUDProps {
@@ -146,7 +147,7 @@ export function GameHUD({
     : isDaily
     ? t.dailyChallenge
     : hud.mode === 'story'
-    ? `CAP. ${hud.storyChapterId}/40`
+    ? `CAP. ${hud.storyChapterId}/${STORY_CHAPTERS.length}`
     : hud.mode === 'chaos'
     ? `CAOS ${hud.stage}`
     : hud.mode === 'bossrush'

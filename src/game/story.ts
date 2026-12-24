@@ -1,6 +1,14 @@
 import { ModifierId, WorldId } from './types';
 
-export type StoryCharacterId = 'lyra' | 'kael' | 'oracle' | 'chaos_lord' | 'abyss_echo' | 'omega';
+export type StoryCharacterId =
+  | 'lyra'
+  | 'kael'
+  | 'oracle'
+  | 'chaos_lord'
+  | 'abyss_echo'
+  | 'omega'
+  | 'everest_titan'
+  | 'aurora_spirit';
 
 export interface StoryDialogueLine {
   speaker: StoryCharacterId;
@@ -8,8 +16,8 @@ export interface StoryDialogueLine {
 }
 
 export interface StoryChapterDef {
-  id: number; // 1..30
-  act: number; // 1..6
+  id: number; // 1..60
+  act: number; // 1..12
   indexInAct: number; // 1..5
   world: WorldId;
   title: string;
@@ -47,6 +55,8 @@ export const STORY_CHARACTERS: Record<StoryCharacterId, StoryCharacterMeta> = {
   chaos_lord: { name: 'Soberano Caos', role: 'Heraldo', color: '#f472b6', crest: 'SC' },
   abyss_echo: { name: 'Eco del Abismo', role: 'Voz Antigua', color: '#a78bfa', crest: 'EA' },
   omega: { name: 'Arquitecto Ω', role: 'Entidad Final', color: '#f43f5e', crest: 'Ω' },
+  everest_titan: { name: 'Titán del Everest', role: 'Guardián Glacial', color: '#7dd3fc', crest: 'EV' },
+  aurora_spirit: { name: 'Espíritu Aurora', role: 'Voz Boreal', color: '#2dd4bf', crest: 'AU' },
 };
 
 export interface StoryActDef {
@@ -66,6 +76,10 @@ export const STORY_ACTS: StoryActDef[] = [
   { act: 6, world: 'abyss', title: 'Acto VI · Fosa del Abismo', desc: 'Asalto al núcleo caótico del Arquitecto Ω.', color: '#f43f5e' },
   { act: 7, world: 'chrono_city', title: 'Acto VII · Metrópolis Cronos', desc: 'Paradojas temporales en la ciudadela reloj.', color: '#22d3ee' },
   { act: 8, world: 'omega_rift', title: 'Acto VIII · Grieta del Infinito', desc: 'Batalla final más allá del tiempo y el espacio.', color: '#fbbf24' },
+  { act: 9, world: 'cryo', title: 'Acto IX · Cumbre Everest', desc: 'La cima helada despierta bajo ventiscas ancestrales.', color: '#7dd3fc' },
+  { act: 10, world: 'celestial_forge', title: 'Acto X · Forja Celestial', desc: 'Las estrellas forjan las armas definitivas de V7.', color: '#fde047' },
+  { act: 11, world: 'singularity_core', title: 'Acto XI · Núcleo de Singularidad', desc: 'La gravedad colapsa ante los Guardianes del Quásar.', color: '#e879f9' },
+  { act: 12, world: 'omega_rift', title: 'Acto XII · Trono del Cénit Infinito', desc: 'El ascenso supremo al Dios Everest Ω V7.', color: '#a855f7' },
 ];
 
 export const STORY_MILESTONES: StoryMilestoneDef[] = [
@@ -77,6 +91,10 @@ export const STORY_MILESTONES: StoryMilestoneDef[] = [
   { chapters: 30, label: 'Acto VI completado', coins: 880, crystals: 22, essence: 22 },
   { chapters: 35, label: 'Acto VII completado', coins: 1145, crystals: 28, essence: 28 },
   { chapters: 40, label: 'Saga Infinita completada', coins: 1760, crystals: 45, essence: 45 },
+  { chapters: 45, label: 'Cumbre Everest conquistada', coins: 2300, crystals: 55, essence: 55 },
+  { chapters: 50, label: 'Forja Celestial dominada', coins: 2950, crystals: 70, essence: 70 },
+  { chapters: 55, label: 'Singularidad superada', coins: 3700, crystals: 85, essence: 85 },
+  { chapters: 60, label: 'Leyenda Everest V7', coins: 5200, crystals: 120, essence: 120 },
 ];
 
 const CHAPTER_TEMPLATES: Array<{
@@ -540,7 +558,240 @@ const CHAPTER_TEMPLATES: Array<{
     ],
     outro: [
       { speaker: 'oracle', text: '¡VICTORIA ABSOLUTA! La Grieta Infinita brilla en paz eterna.' },
-      { speaker: 'kael', text: '¡Eres oficialmente Leyenda Omega V4.0! Disfruta de Oleadas, Contrarreloj y Caos.' },
+      { speaker: 'kael', text: '¡Espera! Un pico helado imposible acaba de emerger desde otra dimensión…' },
+      { speaker: 'everest_titan', text: 'Solo quien alcance la Cumbre Everest conocerá el verdadero Cénit.' },
+    ],
+  },
+  // ACT 9: Cumbre Everest (41..45)
+  {
+    title: 'Sendero de Escarcha',
+    subtitle: 'Ascenso a 8,848 m',
+    modifier: 'tactical_fog',
+    intro: [
+      { speaker: 'aurora_spirit', text: 'La nieve aquí corta el acero. Solo los núcleos puros sobreviven.' },
+      { speaker: 'lyra', text: 'Activen las cuchillas Escarcha Everest. ¡Empezamos la escalada!' },
+    ],
+    outro: [
+      { speaker: 'kael', text: 'Superamos el campamento base. La tormenta se intensifica arriba.' },
+    ],
+  },
+  {
+    title: 'Grieta del Glaciar',
+    subtitle: 'Corrientes heladas',
+    modifier: 'hyper_speed',
+    intro: [
+      { speaker: 'oracle', text: 'Alerta térmica: enjambres glaciales avanzan a hipervelocidad.' },
+    ],
+    outro: [
+      { speaker: 'lyra', text: '¡El giro boreal los partió en cristales!' },
+    ],
+  },
+  {
+    title: 'Muro de Ventisca',
+    subtitle: 'Vanguardia de hielo',
+    modifier: 'elite_rain',
+    intro: [
+      { speaker: 'everest_titan', text: 'Cada paso hacia mi trono exige sangre, hielo y sinergia.' },
+    ],
+    outro: [
+      { speaker: 'aurora_spirit', text: 'Siento vuestra determinación. Seguid ascendiendo.' },
+    ],
+  },
+  {
+    title: 'Paso de las Auroras',
+    subtitle: 'Tormenta polar',
+    modifier: 'neon_storm',
+    intro: [
+      { speaker: 'kael', text: 'Los rayos polares alimentan el Medidor Caos. ¡Aprovechadlo!' },
+    ],
+    outro: [
+      { speaker: 'oracle', text: 'El Titán del Everest aguarda en la cúspide.' },
+    ],
+  },
+  {
+    title: 'Titán del Everest',
+    subtitle: 'Jefe de Acto IX',
+    modifier: 'pure_chaos',
+    intro: [
+      { speaker: 'everest_titan', text: 'Soy la montaña eterna. ¡Congelaos bajo mi sombra!' },
+      { speaker: 'lyra', text: '¡Con mis anillos y el Dron Everest, ni una cima nos detendrá!' },
+    ],
+    outro: [
+      { speaker: 'everest_titan', text: 'Impresionante… el camino hacia la Forja Celestial ahora es vuestro.' },
+    ],
+  },
+  // ACT 10: Forja Celestial (46..50)
+  {
+    title: 'Yunque de Estrellas',
+    subtitle: 'Fuego cósmico',
+    modifier: 'overheat',
+    intro: [
+      { speaker: 'aurora_spirit', text: 'En esta forja nacen las lanzas Valquiria y los martillos Titán.' },
+    ],
+    outro: [
+      { speaker: 'kael', text: '¡Qué energía! Todo el arsenal brilla con luz estelar.' },
+    ],
+  },
+  {
+    title: 'Río de Oro Solar',
+    subtitle: 'Riqueza infinita',
+    modifier: 'ultra_greed',
+    intro: [
+      { speaker: 'oracle', text: 'Tasa de oro multiplicada por 2.4. Recolecta todo lo que puedas.' },
+    ],
+    outro: [
+      { speaker: 'lyra', text: 'Con este botín podremos desbloquear los spins V7.' },
+    ],
+  },
+  {
+    title: 'Bastión Valquiria',
+    subtitle: 'Doble amenaza',
+    modifier: 'double_boss',
+    intro: [
+      { speaker: 'kael', text: 'Élites de refuerzo sin descanso. ¡Activa Soberano y Prisma Δ!' },
+    ],
+    outro: [
+      { speaker: 'aurora_spirit', text: 'Habéis probado ser dignos del manto Valquiria.' },
+    ],
+  },
+  {
+    title: 'Crisol Boreal',
+    subtitle: 'Pulso celestial',
+    modifier: 'cosmic_pulse',
+    intro: [
+      { speaker: 'lyra', text: 'Sobrecarga Shuttle cargando al máximo. ¡Rompamos sus líneas!' },
+    ],
+    outro: [
+      { speaker: 'oracle', text: 'La Guardiana Aurora desciende para la prueba final de la Forja.' },
+    ],
+  },
+  {
+    title: 'Guardiana Aurora',
+    subtitle: 'Jefe de Acto X',
+    modifier: 'neon_storm',
+    intro: [
+      { speaker: 'aurora_spirit', text: 'Solo si resistís mi danza de luces entraréis al Núcleo Singular.' },
+      { speaker: 'lyra', text: '¡Entonces bailemos entre rayos y estrellas!' },
+    ],
+    outro: [
+      { speaker: 'aurora_spirit', text: 'Magnífico. Mi luz ahora guía vuestro núcleo hacia la Singularidad.' },
+    ],
+  },
+  // ACT 11: Núcleo de Singularidad (51..55)
+  {
+    title: 'Horizonte Púrpura',
+    subtitle: 'Gravedad colapsada',
+    modifier: 'reverse_gravity',
+    intro: [
+      { speaker: 'oracle', text: 'Advertencia: las trayectorias enemigas se curvan violentamente.' },
+    ],
+    outro: [
+      { speaker: 'kael', text: 'Anillos compactos y cápsula precisa… ¡imparables!' },
+    ],
+  },
+  {
+    title: 'Cámara del Quásar',
+    subtitle: 'Velocidad extrema',
+    modifier: 'hyper_speed',
+    intro: [
+      { speaker: 'abyss_echo', text: 'Aquí el tiempo no avanza… solo gira hacia el abismo.' },
+    ],
+    outro: [
+      { speaker: 'lyra', text: '¡Ni un quásar nos sigue el ritmo!' },
+    ],
+  },
+  {
+    title: 'Marea de Obsidiana',
+    subtitle: 'Asedio de élites',
+    modifier: 'elite_rain',
+    intro: [
+      { speaker: 'chaos_lord', text: '¡Los colmillos de obsidiana partirán vuestro escudo en dos!' },
+    ],
+    outro: [
+      { speaker: 'kael', text: 'Esos élites dejaron una montaña de Esencia Caos.' },
+    ],
+  },
+  {
+    title: 'Vórtice Infinito',
+    subtitle: 'Eclipse de singularidad',
+    modifier: 'total_eclipse',
+    intro: [
+      { speaker: 'oracle', text: 'Cristales dobles detectados. Preparaos para el Emperador Quásar.' },
+    ],
+    outro: [
+      { speaker: 'lyra', text: 'Una puerta más y alcanzaremos el Trono del Cénit.' },
+    ],
+  },
+  {
+    title: 'Emperador Quásar',
+    subtitle: 'Jefe de Acto XI',
+    modifier: 'pure_chaos',
+    intro: [
+      { speaker: 'omega', text: 'Mi último heraldo antes del verdadero Everest Ω.' },
+      { speaker: 'lyra', text: '¡No vamos a frenar ahora!' },
+    ],
+    outro: [
+      { speaker: 'oracle', text: '¡Singularidad estabilizada! Acceso concedido al Trono del Cénit.' },
+    ],
+  },
+  // ACT 12: Trono del Cénit Infinito (56..60)
+  {
+    title: 'Escalinata del Cénit',
+    subtitle: 'Prueba suprema I',
+    modifier: 'double_boss',
+    intro: [
+      { speaker: 'everest_titan', text: 'Desde aquí ya se divisa el cielo de los dioses.' },
+      { speaker: 'aurora_spirit', text: 'Nuestras armas V7 brillan juntas contra la oscuridad.' },
+    ],
+    outro: [
+      { speaker: 'lyra', text: '¡Cuatro capítulos más para la leyenda eterna!' },
+    ],
+  },
+  {
+    title: 'Lluvia de Titanes',
+    subtitle: 'Prueba suprema II',
+    modifier: 'elite_rain',
+    intro: [
+      { speaker: 'kael', text: 'Élites blindados en masa. Que rujan las Sierras Supernova.' },
+    ],
+    outro: [
+      { speaker: 'oracle', text: 'Integridad del núcleo óptima. Continuad al último bastión.' },
+    ],
+  },
+  {
+    title: 'Tormenta de la Corona',
+    subtitle: 'Prueba suprema III',
+    modifier: 'ultra_greed',
+    intro: [
+      { speaker: 'chaos_lord', text: 'Os concedo mi último respeto, campeones Shuttle.' },
+    ],
+    outro: [
+      { speaker: 'lyra', text: 'Oro y cristales al máximo. ¡Hora de la ascensión final!' },
+    ],
+  },
+  {
+    title: 'Antesala del Infinito',
+    subtitle: 'Prueba suprema IV',
+    modifier: 'cosmic_pulse',
+    intro: [
+      { speaker: 'aurora_spirit', text: 'Todas las habilidades al 100%. ¡Vuestro momento ha llegado!' },
+    ],
+    outro: [
+      { speaker: 'everest_titan', text: 'Ahí está… el Dios Everest Ω V7.' },
+    ],
+  },
+  {
+    title: 'Dios Everest Ω V7',
+    subtitle: 'Jefe Supremo Final · Gran Cumbre V7',
+    modifier: 'pure_chaos',
+    intro: [
+      { speaker: 'omega', text: '¿Creísteis que el infinito tenía techo? ¡YO SOY LA CUMBRE!' },
+      { speaker: 'lyra', text: '¡Con 12 Actos, 60 capítulos y el Cénit Everest Ω… LA CUMBRE ES NUESTRA!' },
+    ],
+    outro: [
+      { speaker: 'oracle', text: '¡HAZANA INMORTAL! Los 60 capítulos del Modo Historia han sido conquistados.' },
+      { speaker: 'kael', text: '¡Eres oficialmente Leyenda Suprema del Monte Everest V7.0!' },
+      { speaker: 'aurora_spirit', text: '¡Las estrellas del Cénit brillarán por siempre con tu nombre!' },
     ],
   },
 ];
@@ -560,6 +811,10 @@ export const STORY_CHAPTERS: StoryChapterDef[] = CHAPTER_TEMPLATES.map((tpl, idx
     30: 10,
     35: 11,
     40: 13,
+    45: 18,
+    50: 19,
+    55: 20,
+    60: 21,
   };
   return {
     id,

@@ -164,10 +164,10 @@ export function StoryModal({
             {t.storyHubTitle}
           </h2>
           <p className="text-[10.5px] text-sky-200/75 tabular-nums flex items-center gap-2">
-            <span>{completedCount}/40 {t.storyChapterLabel}</span>
+            <span>{completedCount}/{STORY_CHAPTERS.length} {t.storyChapterLabel}</span>
             <span className="text-amber-300 font-bold flex items-center gap-0.5">
               <Star className="w-3 h-3 fill-amber-300" />
-              {totalStars}/120
+              {totalStars}/{STORY_CHAPTERS.length * 3}
             </span>
           </p>
         </div>
@@ -181,9 +181,9 @@ export function StoryModal({
         </button>
       </div>
 
-      {/* Acts Selector (8 Acts) */}
+      {/* Acts Selector (12 Acts) */}
       <div className="px-3 pt-2.5">
-        <div className="grid grid-cols-4 gap-1">
+        <div className="grid grid-cols-6 gap-1">
           {STORY_ACTS.map((act) => {
             const active = act.act === selectedAct;
             const actStart = (act.act - 1) * 5 + 1;
@@ -318,7 +318,7 @@ export function StoryModal({
                 >
                   <div className="flex items-center justify-between gap-1 text-[10px] font-black">
                     <span className={claimed ? 'text-emerald-300' : ready ? 'text-amber-200' : 'text-slate-300'}>
-                      {ms.chapters}/40
+                      {ms.chapters}/{STORY_CHAPTERS.length}
                     </span>
                     <span className={claimed ? 'text-emerald-300' : ready ? 'text-amber-300' : 'text-slate-500'}>
                       {claimed ? t.storyClaimed : ready ? t.storyClaim : t.storyLocked}

@@ -15,6 +15,7 @@ import { UpdateBanner } from './components/UpdateBanner';
 import { DrawerTab, UpgradeDrawer } from './components/UpgradeDrawer';
 import { WheelModal } from './components/WheelModal';
 import { SpinMasterEngine } from './game/engine';
+import { STORY_CHAPTERS } from './game/story';
 import { checkForUpdate, notifyOtaAppReady, RemoteVersionInfo } from './game/updateCheck';
 import { HudSnapshot } from './game/types';
 
@@ -192,7 +193,7 @@ export default function App() {
           />
         )}
 
-        {/* V4.0 Story Mode Hub & Cutscene Dialogues (40 Chapters / 8 Acts) */}
+        {/* Story Mode Hub & Cutscene Dialogues (60 Chapters / 12 Acts) */}
         {hud && (
           <StoryModal
             open={storyHubOpen}
@@ -208,7 +209,7 @@ export default function App() {
               setStoryCutscene(null);
               if (kind === 'intro') {
                 engineRef.current?.startStoryChapter(chapterId);
-              } else if (chapterId < 40) {
+              } else if (chapterId < STORY_CHAPTERS.length) {
                 setStoryCutscene({ chapterId: chapterId + 1, kind: 'intro' });
               } else {
                 engineRef.current?.returnToTitle();

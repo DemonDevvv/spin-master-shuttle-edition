@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { DIFFICULTY_DEFS, DIFFICULTY_ORDER, formatCompactCoins, MODE_LABELS, WORLD_DEFS, WORLD_ORDER } from '../game/config';
 import { getDict, LANG_META, LANG_ORDER } from '../game/i18n';
+import { STORY_CHAPTERS } from '../game/story';
 import { LOCAL_VERSION_NAME } from '../game/updateCheck';
 import { DifficultyId, GameMode, HudSnapshot, LangCode, WorldId } from '../game/types';
 
@@ -220,7 +221,7 @@ export function TitleScreen({
               fontSize="11.2"
               letterSpacing="3.1"
             >
-              PUSIESE PLUSEST V5.0
+              EVEREST ZENITH V6.2
             </text>
           </svg>
         </button>
@@ -317,7 +318,7 @@ export function TitleScreen({
               );
             })}
           </div>
-          <div className="grid grid-cols-6 gap-0.5 p-0.5 rounded-lg bg-[#07142b]/88 border border-sky-400/20">
+          <div className="grid grid-cols-7 gap-0.5 p-0.5 rounded-lg bg-[#07142b]/88 border border-sky-400/20">
             {DIFFICULTY_ORDER.map((dId) => {
               const d = DIFFICULTY_DEFS[dId];
               const active = hud.difficulty === dId;
@@ -327,15 +328,17 @@ export function TitleScreen({
                   type="button"
                   onClick={() => onSelectDifficulty(dId)}
                   title={d.desc}
-                  className={`py-1 rounded text-[8.5px] font-extrabold whitespace-nowrap cursor-pointer transition-colors ${
+                  className={`py-1 rounded text-[8px] font-extrabold whitespace-nowrap cursor-pointer transition-colors ${
                     active ? 'text-slate-950' : 'text-slate-300/80 hover:text-white'
                   }`}
                   style={{ backgroundColor: active ? d.color : 'transparent' }}
                 >
-                  {dId === 'impossible'
+                  {dId === 'zenith'
+                    ? 'Cénit'
+                    : dId === 'impossible'
                     ? 'Impos.'
                     : dId === 'omega'
-                    ? 'Mega Ω'
+                    ? 'Mega'
                     : d.name === 'Pesadilla'
                     ? 'Pro'
                     : d.name}
@@ -345,13 +348,17 @@ export function TitleScreen({
           </div>
           <p
             className={`text-center text-[10px] truncate px-1 ${
-              hud.difficulty === 'impossible' || hud.difficulty === 'omega'
+              hud.difficulty === 'zenith'
+                ? 'text-purple-300 font-bold'
+                : hud.difficulty === 'impossible' || hud.difficulty === 'omega'
                 ? 'text-rose-300 font-bold'
                 : 'text-sky-200/75'
             }`}
           >
-            {hud.difficulty === 'impossible'
-              ? 'Imposible: enemigos 450k+ HP, jefes 7.5M+ HP · ¡Endgame absoluto V5!'
+            {hud.difficulty === 'zenith'
+              ? 'Cénit V6: ¡20× Imposible! Enemigos 9M+ HP, jefes 150M+ HP (×25 botín)'
+              : hud.difficulty === 'impossible'
+              ? 'Imposible: enemigos 450k+ HP, jefes 7.5M+ HP · ¡Endgame absoluto!'
               : hud.difficulty === 'omega'
               ? 'Mega Ultra: recomendado con 12+ anillos y mejoras casi al máx.'
               : MODE_LABELS[hud.mode].desc}
@@ -386,7 +393,7 @@ export function TitleScreen({
                 <BookOpen className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                 {t.modeStory}
               </span>
-              <span className="text-[9px] text-amber-100/85 tabular-nums">{storyDone}/40</span>
+              <span className="text-[9px] text-amber-100/85 tabular-nums">{storyDone}/{STORY_CHAPTERS.length}</span>
             </button>
             <button
               type="button"

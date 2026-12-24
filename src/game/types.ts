@@ -16,7 +16,13 @@ export type DroneId =
   | 'drone_plasma'
   | 'drone_sniper'
   | 'drone_shield'
-  | 'drone_chaos';
+  | 'drone_chaos'
+  | 'drone_aurora'
+  | 'drone_everest'
+  | 'drone_quasar'
+  | 'drone_valkyrie'
+  | 'drone_obsidian'
+  | 'drone_zenith';
 
 export type WorldId =
   | 'cryo'
@@ -30,7 +36,7 @@ export type WorldId =
   | 'celestial_forge'
   | 'singularity_core';
 
-export type DifficultyId = 'relax' | 'normal' | 'shuttle' | 'chaos' | 'omega' | 'impossible';
+export type DifficultyId = 'relax' | 'normal' | 'shuttle' | 'chaos' | 'omega' | 'impossible' | 'zenith';
 
 export type GraphicsQuality = 'low' | 'standard' | 'ultra';
 
@@ -60,7 +66,17 @@ export type BladeType =
   | 'pulse_glaive'
   | 'dragon_fang'
   | 'astral_lance'
-  | 'hyper_zenith';
+  | 'hyper_zenith'
+  | 'everest_frost'
+  | 'titan_hammer'
+  | 'aurora_arc'
+  | 'monolith_edge'
+  | 'supernova_saw'
+  | 'quasar_ring'
+  | 'valkyrie_spear'
+  | 'obsidian_fang'
+  | 'nebula_whip'
+  | 'zenith_omega';
 
 export type RingDirection = 'cw' | 'ccw';
 
@@ -106,7 +122,17 @@ export type RingSynergyId =
   | 'cosmic_dragon'
   | 'hyper_eclipse'
   | 'astral_matrix'
-  | 'zenith_singularity';
+  | 'zenith_singularity'
+  | 'everest_storm'
+  | 'titan_crush'
+  | 'supernova_fury'
+  | 'valkyrie_blood'
+  | 'nebula_zenith'
+  | 'glacial_monolith'
+  | 'aurora_quasar'
+  | 'obsidian_nova'
+  | 'titan_valkyrie'
+  | 'everest_zenith';
 
 export type EnemyType =
   | 'basic'
@@ -167,7 +193,13 @@ export type EnhanceId =
   | 'impossible_will'
   | 'lucky_spin'
   | 'overlord_aura'
-  | 'infinite_greed';
+  | 'infinite_greed'
+  | 'everest_power'
+  | 'zenith_bane'
+  | 'aurora_speed'
+  | 'quasar_charge'
+  | 'obsidian_crit'
+  | 'valkyrie_grace';
 
 export type ModifierId =
   | 'none'
@@ -211,7 +243,15 @@ export type CoreSkinId =
   | 'celestial_v5'
   | 'impossible_red'
   | 'prism_diamond'
-  | 'void_king';
+  | 'void_king'
+  | 'everest_peak'
+  | 'aurora_boreal'
+  | 'zenith_crown_skin'
+  | 'obsidian_eclipse'
+  | 'quasar_pulse'
+  | 'valkyrie_gold'
+  | 'supernova_v7'
+  | 'titan_cobalt';
 
 export type RelicId =
   | 'cryo_fang'
@@ -243,7 +283,19 @@ export type RelicId =
   | 'fnf_mic'
   | 'zenith_crown'
   | 'hyper_magnet'
-  | 'omega_mirror';
+  | 'omega_mirror'
+  | 'everest_crest'
+  | 'glacier_lens'
+  | 'aurora_core'
+  | 'titan_gauntlet'
+  | 'summit_compass'
+  | 'quasar_cell'
+  | 'obsidian_tooth'
+  | 'nebula_cloak'
+  | 'valkyrie_feather'
+  | 'monolith_seal'
+  | 'zenith_halo'
+  | 'everest_heart';
 
 export type TacticalCardId =
   | 'card_omega_dmg'
@@ -263,7 +315,15 @@ export type TacticalCardId =
   | 'card_void_burst'
   | 'card_impossible_guard'
   | 'card_luck_overload'
-  | 'card_prism_chain';
+  | 'card_prism_chain'
+  | 'card_everest_shield'
+  | 'card_titan_slam'
+  | 'card_aurora_zap'
+  | 'card_quasar_rush'
+  | 'card_zenith_gold'
+  | 'card_monolith_reach'
+  | 'card_obsidian_exec'
+  | 'card_valkyrie_siphon';
 
 export type PickupType =
   | 'nutrient'
@@ -336,7 +396,17 @@ export type AchievementId =
   | 'relic_30'
   | 'drone_10'
   | 'world_10'
-  | 'v5_legend';
+  | 'v5_legend'
+  | 'everest_story_10'
+  | 'everest_story_12'
+  | 'zenith_clear'
+  | 'blade_god_36'
+  | 'relic_42'
+  | 'drone_16'
+  | 'synergy_30'
+  | 'everest_streak_100'
+  | 'everest_titan_kills'
+  | 'everest_legend_v7';
 
 export type DailyMissionMetric = 'kills' | 'synergies' | 'shuttle' | 'crits' | 'bosses';
 

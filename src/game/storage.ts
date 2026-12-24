@@ -131,6 +131,12 @@ export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined)
     drone_sniper: num(parsed.droneLevels?.drone_sniper, 1, 1),
     drone_shield: num(parsed.droneLevels?.drone_shield, 1, 1),
     drone_chaos: num(parsed.droneLevels?.drone_chaos, 1, 1),
+    drone_aurora: num(parsed.droneLevels?.drone_aurora, 1, 1),
+    drone_everest: num(parsed.droneLevels?.drone_everest, 1, 1),
+    drone_quasar: num(parsed.droneLevels?.drone_quasar, 1, 1),
+    drone_valkyrie: num(parsed.droneLevels?.drone_valkyrie, 1, 1),
+    drone_obsidian: num(parsed.droneLevels?.drone_obsidian, 1, 1),
+    drone_zenith: num(parsed.droneLevels?.drone_zenith, 1, 1),
   };
 
   const storyRaw = parsed.story;
@@ -138,18 +144,18 @@ export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined)
   if (storyRaw?.stars && typeof storyRaw.stars === 'object') {
     for (const [k, v] of Object.entries(storyRaw.stars)) {
       const ch = Number(k);
-      if (Number.isFinite(ch) && ch >= 1 && ch <= 40 && typeof v === 'number' && v >= 1) {
+      if (Number.isFinite(ch) && ch >= 1 && ch <= 60 && typeof v === 'number' && v >= 1) {
         cleanStars[ch] = Math.min(3, Math.floor(v));
       }
     }
   }
   const story: SaveData['story'] = {
-    unlockedChapter: Math.min(40, num(storyRaw?.unlockedChapter, 1, 1)),
+    unlockedChapter: Math.min(60, num(storyRaw?.unlockedChapter, 1, 1)),
     stars: cleanStars,
     claimedMilestones: Array.isArray(storyRaw?.claimedMilestones)
       ? Array.from(new Set(storyRaw.claimedMilestones.filter((m): m is number => typeof m === 'number')))
       : [],
-    lastChapter: Math.min(40, num(storyRaw?.lastChapter, 1, 1)),
+    lastChapter: Math.min(60, num(storyRaw?.lastChapter, 1, 1)),
   };
 
   const today = getTodayKey();
@@ -184,9 +190,12 @@ export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined)
     if ((bladeLevels[bt] || 1) > 1) inferredUnlocked.add(bt);
   }
 
+  const rawCoins = num(parsed.coins, defaults.coins);
+  const safeCoins = rawCoins >= 900_000_000_000 ? defaults.coins : rawCoins;
+
   return {
     version: SAVE_VERSION,
-    coins: num(parsed.coins, defaults.coins),
+    coins: safeCoins,
     crystals: num(parsed.crystals, defaults.crystals),
     chaosEssence: num(parsed.chaosEssence, 0),
     ascensions: num(parsed.ascensions, 0),
@@ -207,7 +216,8 @@ export function sanitizeSaveObject(parsed: Partial<SaveData> | null | undefined)
       parsed.difficulty === 'shuttle' ||
       parsed.difficulty === 'chaos' ||
       parsed.difficulty === 'omega' ||
-      parsed.difficulty === 'impossible'
+      parsed.difficulty === 'impossible' ||
+      parsed.difficulty === 'zenith'
         ? parsed.difficulty
         : defaults.difficulty,
     selectedSkin: parsed.selectedSkin && parsed.selectedSkin in SKIN_DEFS ? parsed.selectedSkin : defaults.selectedSkin,

@@ -8,16 +8,13 @@ const REPO_NAME = 'spin-master-shuttle-edition';
 const rawRunNum = Number(import.meta.env?.VITE_BUILD_RUN_NUMBER ?? 0);
 export const LOCAL_RUN_NUMBER = Number.isFinite(rawRunNum) && rawRunNum > 0 ? Math.floor(rawRunNum) : 0;
 
-// Public raw manifest served directly from the auto-published `ota` branch (no login required).
+// Public raw manifest and stable fallback archive served directly from the `ota` branch (no login required).
 export const OTA_MANIFEST_URL = `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/ota/ota.json`;
-// Stable alias is published alongside every numbered OTA archive. It lets older
-// installations recover if a numbered archive was pruned or its URL was malformed.
 export const OTA_FALLBACK_ZIP_URL = `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/ota/dist.zip`;
 
 // Secondary fallback metadata from `main/version.json`.
 export const VERSION_CHECK_URL = `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/main/version.json`;
 
-// GitHub Actions API endpoint for latest successful APK & EXE workflow run.
 export interface RemoteVersionInfo {
   versionCode: number;
   versionName: string;
@@ -54,23 +51,10 @@ interface OtaManifest {
   checksum?: string;
 }
 
-/** Accept only the repository's published OTA ZIPs; discard punctuation accidentally
- * appended by older error/manifest formatting before handing a URL to Capacitor. */
-function normalizeOtaZipUrl(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  const cleaned = value.trim().replace(/[.)\]]+$/, '');
-  try {
-    const url = new URL(cleaned);
-    const expectedPrefix = '/DemonDevvv/spin-master-shuttle-edition/ota/';
-    const fileName = url.pathname.startsWith(expectedPrefix) ? url.pathname.slice(expectedPrefix.length) : '';
-    const validFile = fileName === 'dist.zip' || /^dist-b\d+\.zip$/.test(fileName);
-    if (url.protocol !== 'https:' || url.hostname !== 'raw.githubusercontent.com') return undefined;
-    if (url.search || url.hash || !validFile) return undefined;
-    return url.toString();
-  } catch {
-    return undefined;
-  }
+function isSafeHttpUrl(url: unknown): url is string {
+  return typeof url === 'string' && (url.startsWith('https://') || url.startsWith('http://'));
 }
+
 function getUpdaterPlugin(): CapacitorUpdaterPlugin | null {
   if (typeof window === 'undefined') return null;
   const cap = (window as WindowWithCapacitor).Capacitor;
@@ -120,7 +104,7 @@ export function formatUpdateError(err: unknown): string {
 /** Downloads and applies the OTA zip directly inside the Android APK and reloads the app. */
 export async function applyOtaUpdate(info: RemoteVersionInfo): Promise<void> {
   const plugin = getUpdaterPlugin();
-  if (!plugin?.download || !plugin?.set) {
+  if (!plugin?.download || !plugin?.set || !info.otaZipUrl) {
     throw new Error('OTA no disponible en este dispositivo.');
   }
   const checksum = normalizeSha256(info.otaChecksum);
@@ -128,23 +112,27 @@ export async function applyOtaUpdate(info: RemoteVersionInfo): Promise<void> {
     throw new Error('Manifiesto OTA sin checksum SHA-256 válido.');
   }
   const versionTag = info.runNumber ? `${info.versionName}-b${info.runNumber}` : `${info.versionName}-c${info.versionCode}`;
-  const primaryUrl = normalizeOtaZipUrl(info.otaZipUrl);
-  const urls = [...new Set([primaryUrl, OTA_FALLBACK_ZIP_URL].filter((url): url is string => Boolean(url)))];
-  if (urls.length === 0) throw new Error('El manifiesto no contiene una URL OTA válida.');
-  let bundle: { id: string; version?: string } | undefined;
-  let lastError: unknown;
-  for (const url of urls) {
+  const candidateUrls =
+    info.otaZipUrl === OTA_FALLBACK_ZIP_URL ? [info.otaZipUrl] : [info.otaZipUrl, OTA_FALLBACK_ZIP_URL];
+
+  let bundle: { id: string; version?: string } | null = null;
+  let lastDownloadErr: unknown = null;
+  for (const url of candidateUrls) {
     try {
-      bundle = await plugin.download({ url, version: versionTag, checksum });
+      bundle = await plugin.download({
+        url,
+        version: versionTag,
+        checksum,
+      });
       if (bundle?.id) break;
     } catch (err) {
-      lastError = err;
+      lastDownloadErr = err;
     }
   }
   if (!bundle?.id) {
-    throw new Error(`Descarga: ${formatUpdateError(lastError ?? 'No se pudo descargar el paquete OTA')}`);
-  }
-  if (!bundle?.id) {
+    if (lastDownloadErr !== null) {
+      throw new Error(`Descarga: ${formatUpdateError(lastDownloadErr)}`);
+    }
     throw new Error('Descarga incompleta (sin id de paquete).');
   }
   try {
@@ -161,48 +149,78 @@ async function fetchOtaManifest(signal: AbortSignal): Promise<OtaManifest | null
   });
   if (!res.ok) return null;
   const data = (await res.json()) as OtaManifest;
-  if (!data || !normalizeOtaZipUrl(data.zipUrl)) return null;
-  data.zipUrl = normalizeOtaZipUrl(data.zipUrl);
+  if (!data || !isSafeHttpUrl(data.zipUrl)) return null;
   return data;
 }
 
-
-async function fetchRemoteVersionJson(signal: AbortSignal): Promise<{ versionCode: number; notes: string } | null> {
-  const res = await fetch(VERSION_CHECK_URL, { cache: 'no-store', signal });
+async function fetchRemoteVersionJson(signal: AbortSignal): Promise<RemoteVersionInfo | null> {
+  const res = await fetch(VERSION_CHECK_URL, {
+    cache: 'no-store',
+    signal,
+  });
   if (!res.ok) return null;
-  const data = (await res.json()) as { versionCode?: unknown; notes?: unknown };
-  const versionCode = typeof data.versionCode === 'number' && Number.isFinite(data.versionCode) ? data.versionCode : 0;
-  if (versionCode <= 0) return null;
-  return { versionCode, notes: typeof data.notes === 'string' ? data.notes.trim() : '' };
+  const data = (await res.json()) as Partial<RemoteVersionInfo>;
+  const remoteCode = typeof data?.versionCode === 'number' && Number.isFinite(data.versionCode) ? data.versionCode : 0;
+  if (remoteCode <= 0) return null;
+
+  return {
+    versionCode: remoteCode,
+    versionName:
+      typeof data.versionName === 'string' && data.versionName.trim() ? data.versionName.trim() : `${remoteCode}.0.0`,
+    title: typeof data.title === 'string' && data.title.trim() ? data.title.trim() : 'Actualización disponible',
+    notes: typeof data.notes === 'string' ? data.notes.trim() : '',
+  };
 }
 
-export async function checkForUpdate(timeoutMs = 3500): Promise<RemoteVersionInfo | null> {
+export async function checkForUpdate(timeoutMs = 2000): Promise<RemoteVersionInfo | null> {
   if (typeof window === 'undefined' || typeof fetch !== 'function') return null;
+
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+
   try {
     const [otaResult, versionResult] = await Promise.allSettled([
       fetchOtaManifest(controller.signal),
       fetchRemoteVersionJson(controller.signal),
     ]);
+
     const ota = otaResult.status === 'fulfilled' ? otaResult.value : null;
     const remoteMeta = versionResult.status === 'fulfilled' ? versionResult.value : null;
-    if (!ota || typeof ota.versionCode !== 'number' || ota.versionCode <= LOCAL_VERSION_CODE) return null;
-    if (remoteMeta && remoteMeta.versionCode !== ota.versionCode) return null;
-    const checksum = normalizeSha256(ota.checksum);
-    const zipUrl = normalizeOtaZipUrl(ota.zipUrl);
-    if (!checksum || !zipUrl) return null;
-    return {
-      versionCode: ota.versionCode,
-      versionName: ota.versionName?.trim() || `${ota.versionCode}.0.0`,
-      title: ota.title?.trim() || 'Actualización disponible',
-      notes: (ota.notes ?? remoteMeta?.notes ?? '').split('\\n')[0].trim() || 'Nueva versión lista para instalar.',
-      otaZipUrl: zipUrl,
-      otaChecksum: checksum,
-      artifacts: isOtaSupported() ? ['OTA'] : [],
-      runNumber: typeof ota.runNumber === 'number' ? ota.runNumber : undefined,
-    };
+
+    // 1) Preferred: direct OTA bundle manifest published on the `ota` branch (no GitHub login needed)
+    if (ota && typeof ota.runNumber === 'number' && ota.runNumber > 0) {
+      const otaIsNewer =
+        (LOCAL_RUN_NUMBER > 0 && ota.runNumber > LOCAL_RUN_NUMBER) ||
+        (typeof ota.versionCode === 'number' && ota.versionCode > LOCAL_VERSION_CODE);
+      if (otaIsNewer) {
+        const noteLine = (ota.notes ?? '').split('\n')[0].trim();
+        return {
+          versionCode: typeof ota.versionCode === 'number' ? ota.versionCode : LOCAL_VERSION_CODE,
+          versionName: ota.versionName?.trim() || LOCAL_VERSION_NAME,
+          title: ota.title?.trim() || 'Actualización disponible',
+          notes: noteLine || 'Nueva versión lista para instalar en la app.',
+          otaZipUrl: ota.zipUrl,
+          otaChecksum: normalizeSha256(ota.checksum),
+          artifacts: ['OTA'],
+          runNumber: ota.runNumber,
+        };
+      }
+    }
+
+    // 2) Fallback: version.json check paired with OTA metadata if available
+    if (remoteMeta && remoteMeta.versionCode > LOCAL_VERSION_CODE) {
+      return {
+        ...remoteMeta,
+        otaZipUrl: ota?.zipUrl,
+        otaChecksum: normalizeSha256(ota?.checksum),
+        artifacts: ota?.zipUrl ? ['OTA'] : undefined,
+        runNumber: ota?.runNumber,
+      };
+    }
+
+    return null;
   } catch {
+    // Offline mode or timeout: fail silently without slowing down boot
     return null;
   } finally {
     window.clearTimeout(timer);
