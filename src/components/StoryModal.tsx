@@ -35,7 +35,7 @@ export function StoryModal({
   onCutsceneFinish,
 }: StoryModalProps) {
   const t = getDict(hud.lang);
-  const currentUnlockedAct = Math.min(8, Math.max(1, Math.ceil((hud.story.unlockedChapter || 1) / 5)));
+  const currentUnlockedAct = Math.min(STORY_ACTS.length, Math.max(1, Math.ceil((hud.story.unlockedChapter || 1) / 5)));
   const [selectedAct, setSelectedAct] = useState(currentUnlockedAct);
   const [lineIdx, setLineIdx] = useState(0);
 

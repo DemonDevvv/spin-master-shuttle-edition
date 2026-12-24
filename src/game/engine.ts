@@ -105,6 +105,8 @@ import {
   WorldId,
 } from './types';
 
+const MAX_ACTIVE_ENEMIES = 72;
+
 interface BladeHitPoint {
   x: number;
   y: number;
@@ -2670,6 +2672,8 @@ export class SpinMasterEngine {
   }
 
   private spawnEnemy(forcedType?: EnemyType, x?: number, y?: number, isSplitChild = false): void {
+    // Keep late-game swarms bounded on mobile/low-memory devices; bosses always spawn.
+    if (this.enemies.length >= MAX_ACTIVE_ENEMIES && forcedType !== 'boss') return;
     const scale = this.getStageHpScale();
     const speedCap = this.save.difficulty === 'impossible' ? 2.45 : this.save.difficulty === 'omega' ? 2.15 : 1.85;
     const stageSpeedStep = Math.min(speedCap, this.getStageDifficultyMultiplier());
@@ -4899,14 +4903,18 @@ export class SpinMasterEngine {
   private chainLightning(source: EnemyEntity, dmg: number, bounces: number, freezeBounce = false): void {
     const visited = new Set<number>([source.id]);
     let current = source;
-    for (let b = 0; b < bounces; b++) {
+    const maxBounces = Math.min(this.enemies.length - 1, Math.max(0, Math.floor(bounces)));
+    const maxDistSq = 132 * 132;
+    for (let b = 0; b < maxBounces; b++) {
       let next: EnemyEntity | null = null;
-      let bestDist = 132;
+      let bestDistSq = maxDistSq;
       for (const candidate of this.enemies) {
         if (visited.has(candidate.id) || candidate.hp <= 0) continue;
-        const d = Math.hypot(candidate.x - current.x, candidate.y - current.y);
-        if (d < bestDist) {
-          bestDist = d;
+        const dx = candidate.x - current.x;
+        const dy = candidate.y - current.y;
+        const distSq = dx * dx + dy * dy;
+        if (distSq < bestDistSq) {
+          bestDistSq = distSq;
           next = candidate;
         }
       }
@@ -5209,11 +5217,15 @@ export class SpinMasterEngine {
 
   private triggerExplosion(x: number, y: number, radius: number, damage: number, hurtsEnemies: boolean): void {
     this.pools.spawnWave(x, y, radius, '#fb923c', 0.34, 6, 'visual');
-    this.pools.spawnBurst(x, y, '#fdba74', 18, 175, 'spark');
+    const burstCount = this.save.settings.graphics === 'low' ? 8 : 18;
+    this.pools.spawnBurst(x, y, '#fdba74', burstCount, 175, 'spark');
     this.shakeIntensity = Math.max(this.shakeIntensity, 6.5);
     if (hurtsEnemies) {
       for (const other of this.enemies) {
-        if (Math.hypot(other.x - x, other.y - y) <= radius + other.radius) {
+        const dx = other.x - x;
+        const dy = other.y - y;
+        const hitRadius = radius + other.radius;
+        if (dx * dx + dy * dy <= hitRadius * hitRadius) {
           this.damageEnemy(other, damage, 'fire', false, false);
         }
       }

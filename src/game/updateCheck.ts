@@ -1,5 +1,5 @@
-export const LOCAL_VERSION_CODE = 11;
-export const LOCAL_VERSION_NAME = '6.2.0';
+export const LOCAL_VERSION_CODE = 12;
+export const LOCAL_VERSION_NAME = '6.3.0';
 
 const REPO_OWNER = 'DemonDevvv';
 const REPO_NAME = 'spin-master-shuttle-edition';
@@ -51,8 +51,79 @@ interface OtaManifest {
   checksum?: string;
 }
 
-function isSafeHttpUrl(url: unknown): url is string {
-  return typeof url === 'string' && (url.startsWith('https://') || url.startsWith('http://'));
+function isOfficialOtaZipUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  try {
+    const url = new URL(value);
+    const officialPath = new RegExp(
+      `^/${REPO_OWNER}/${REPO_NAME}/ota/(?:dist\\.zip|dist-b[1-9]\\d*\\.zip)export const LOCAL_VERSION_CODE = 12;
+export const LOCAL_VERSION_NAME = '6.3.0';
+
+const REPO_OWNER = 'DemonDevvv';
+const REPO_NAME = 'spin-master-shuttle-edition';
+
+// Build metadata injected automatically by GitHub Actions when packaging APK/EXE/OTA.
+const rawRunNum = Number(import.meta.env?.VITE_BUILD_RUN_NUMBER ?? 0);
+export const LOCAL_RUN_NUMBER = Number.isFinite(rawRunNum) && rawRunNum > 0 ? Math.floor(rawRunNum) : 0;
+
+// Public raw manifest and stable fallback archive served directly from the `ota` branch (no login required).
+export const OTA_MANIFEST_URL = `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/ota/ota.json`;
+export const OTA_FALLBACK_ZIP_URL = `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/ota/dist.zip`;
+
+// Secondary fallback metadata from `main/version.json`.
+export const VERSION_CHECK_URL = `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/main/version.json`;
+
+export interface RemoteVersionInfo {
+  versionCode: number;
+  versionName: string;
+  title: string;
+  notes: string;
+  otaZipUrl?: string;
+  otaChecksum?: string;
+  artifacts?: string[]; // e.g. ['OTA']
+  runNumber?: number;
+}
+
+interface CapacitorUpdaterPlugin {
+  notifyAppReady?: () => Promise<unknown>;
+  download?: (options: { url: string; version: string; checksum: string }) => Promise<{ id: string; version?: string }>;
+  set?: (options: { id: string }) => Promise<unknown>;
+}
+
+interface WindowWithCapacitor extends Window {
+  Capacitor?: {
+    isNativePlatform?: () => boolean;
+    Plugins?: {
+      CapacitorUpdater?: CapacitorUpdaterPlugin;
+    };
+  };
+}
+
+interface OtaManifest {
+  versionCode?: number;
+  versionName?: string;
+  runNumber?: number;
+  title?: string;
+  notes?: string;
+  zipUrl?: string;
+  checksum?: string;
+}
+
+
+    );
+    return (
+      url.protocol === 'https:' &&
+      url.hostname === 'raw.githubusercontent.com' &&
+      !url.username &&
+      !url.password &&
+      !url.port &&
+      !url.search &&
+      !url.hash &&
+      officialPath.test(url.pathname)
+    );
+  } catch {
+    return false;
+  }
 }
 
 function getUpdaterPlugin(): CapacitorUpdaterPlugin | null {
@@ -104,16 +175,15 @@ export function formatUpdateError(err: unknown): string {
 /** Downloads and applies the OTA zip directly inside the Android APK and reloads the app. */
 export async function applyOtaUpdate(info: RemoteVersionInfo): Promise<void> {
   const plugin = getUpdaterPlugin();
-  if (!plugin?.download || !plugin?.set || !info.otaZipUrl) {
-    throw new Error('OTA no disponible en este dispositivo.');
+  if (!plugin?.download || !plugin?.set || !isOfficialOtaZipUrl(info.otaZipUrl)) {
+    throw new Error('URL OTA no oficial o actualización no disponible.');
   }
   const checksum = normalizeSha256(info.otaChecksum);
   if (!checksum) {
     throw new Error('Manifiesto OTA sin checksum SHA-256 válido.');
   }
   const versionTag = info.runNumber ? `${info.versionName}-b${info.runNumber}` : `${info.versionName}-c${info.versionCode}`;
-  const candidateUrls =
-    info.otaZipUrl === OTA_FALLBACK_ZIP_URL ? [info.otaZipUrl] : [info.otaZipUrl, OTA_FALLBACK_ZIP_URL];
+  const candidateUrls = [...new Set([info.otaZipUrl, OTA_FALLBACK_ZIP_URL].filter(isOfficialOtaZipUrl))];
 
   let bundle: { id: string; version?: string } | null = null;
   let lastDownloadErr: unknown = null;
@@ -149,7 +219,7 @@ async function fetchOtaManifest(signal: AbortSignal): Promise<OtaManifest | null
   });
   if (!res.ok) return null;
   const data = (await res.json()) as OtaManifest;
-  if (!data || !isSafeHttpUrl(data.zipUrl)) return null;
+  if (!data || !isOfficialOtaZipUrl(data.zipUrl) || !normalizeSha256(data.checksum)) return null;
   return data;
 }
 
