@@ -1,0 +1,9 @@
+{
+  "versionCode": 12,
+  "versionName": "6.3.0",
+  "runNumber": 41,
+  "title": "Spin Master v6.3 disponible",
+  "notes": "Add Spin Master app icon",
+  "zipUrl": "https://raw.githubusercontent.com/DemonDevvv/spin-master-shuttle-edition/ota/dist-b41.zip",
+  "checksum": "b3a533e8ddf4e9ef2b081837576b4c88937901d74ef15fd3ebd7289870e3d155"
+}
