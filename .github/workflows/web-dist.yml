@@ -1,0 +1,48 @@
+name: Web Dist
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-dist-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-web:
+    name: Build web version
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build production web files
+        run: npm run build
+
+      - name: Verify dist output
+        run: |
+          test -s dist/index.html
+          echo "Web build generated successfully:"
+          du -sh dist
+
+      - name: Upload dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: spin-master-web-dist
+          path: dist/
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 14
