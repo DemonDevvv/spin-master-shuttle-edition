@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Spin Master: Shuttle Edition",
+  "short_name": "Spin Master",
+  "description": "Spin Master: Shuttle Edition",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050b18",
+  "theme_color": "#050b18",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
